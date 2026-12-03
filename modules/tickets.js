@@ -1,7 +1,18 @@
 // Modul: Tickets + Bewertungssystem
 const {
-  EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder,
-  ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, SlashCommandBuilder, MessageFlags,
+  EmbedBuilder,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  ChannelType,
+  PermissionFlagsBits,
+  SlashCommandBuilder,
+  MessageFlags,
 } = require('discord.js');
 const { save, cfg, pending } = require('../utils/db');
 
@@ -13,6 +24,21 @@ const PRIO = {
 };
 const admin = PermissionFlagsBits.ManageGuild;
 
+const kategorieCmd = new SlashCommandBuilder()
+  .setName('kategorie-setzen')
+  .setDescription('Ticket-Kategorie erstellen/überschreiben')
+  .addStringOption(o => o.setName('name').setDescription('Name').setRequired(true))
+  .addStringOption(o => o.setName('emoji').setDescription('Emoji (auch Custom-Emoji)'))
+  .addStringOption(o => o.setName('beschreibung').setDescription('Kurzbeschreibung im Auswahlmenü'))
+  .addRoleOption(o => o.setName('staff-rolle-1').setDescription('1. Staff-Rolle für diese Kategorie'))
+  .addRoleOption(o => o.setName('staff-rolle-2').setDescription('2. Staff-Rolle (optional)'))
+  .addRoleOption(o => o.setName('staff-rolle-3').setDescription('3. Staff-Rolle (optional)'))
+  .addRoleOption(o => o.setName('staff-rolle-4').setDescription('4. Staff-Rolle (optional)'))
+  .addRoleOption(o => o.setName('staff-rolle-5').setDescription('5. Staff-Rolle (optional)'))
+  .addChannelOption(o => o.setName('discord-kategorie').setDescription('Discord-Kategorie für diese Tickets').addChannelTypes(ChannelType.GuildCategory))
+  .addStringOption(o => o.setName('willkommen').setDescription('Nachricht im Ticket. {user} {kategorie} \\n = Zeilenumbruch'))
+  .setDefaultMemberPermissions(admin);
+
 const commands = [
   new SlashCommandBuilder().setName('panel-config').setDescription('Panel-Aussehen ändern')
     .addStringOption(o => o.setName('titel').setDescription('Titel'))
@@ -22,14 +48,7 @@ const commands = [
   new SlashCommandBuilder().setName('panel-senden').setDescription('Ticket-Panel in einen Kanal senden')
     .addChannelOption(o => o.setName('kanal').setDescription('Zielkanal').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .setDefaultMemberPermissions(admin),
-  new SlashCommandBuilder().setName('kategorie-setzen').setDescription('Ticket-Kategorie erstellen/überschreiben')
-    .addStringOption(o => o.setName('name').setDescription('Name').setRequired(true))
-    .addStringOption(o => o.setName('emoji').setDescription('Emoji (auch Custom-Emoji)'))
-    .addStringOption(o => o.setName('beschreibung').setDescription('Kurzbeschreibung im Auswahlmenü'))
-    .addRoleOption(o => o.setName('staff-rolle').setDescription('Rolle, die diese Tickets sieht'))
-    .addChannelOption(o => o.setName('discord-kategorie').setDescription('Discord-Kategorie für diese Tickets').addChannelTypes(ChannelType.GuildCategory))
-    .addStringOption(o => o.setName('willkommen').setDescription('Nachricht im Ticket. {user} {kategorie} \\n = Zeilenumbruch'))
-    .setDefaultMemberPermissions(admin),
+  kategorieCmd,
   new SlashCommandBuilder().setName('kategorie-entfernen').setDescription('Kategorie löschen')
     .addStringOption(o => o.setName('name').setDescription('Name').setRequired(true))
     .setDefaultMemberPermissions(admin),
@@ -44,12 +63,12 @@ const commands = [
   new SlashCommandBuilder().setName('bewertungen').setDescription('Bewertungs-Statistik anzeigen')
     .addUserOption(o => o.setName('staff').setDescription('Nur für dieses Teammitglied'))
     .setDefaultMemberPermissions(admin),
-  // Im Ticket
+  // Im Ticket (zusätzlich zu den Buttons/Menüs)
   new SlashCommandBuilder().setName('claim').setDescription('Ticket übernehmen'),
   new SlashCommandBuilder().setName('prioritaet').setDescription('Priorität setzen')
     .addStringOption(o => o.setName('stufe').setDescription('Stufe').setRequired(true)
       .addChoices(...Object.entries(PRIO).map(([k, v]) => ({ name: v.label, value: k })))),
-  new SlashCommandBuilder().setName('staff-rufen').setDescription('Staff-Rolle dieses Tickets pingen'),
+  new SlashCommandBuilder().setName('staff-rufen').setDescription('Staff-Rollen dieses Tickets pingen'),
   new SlashCommandBuilder().setName('ersteller-benachrichtigen').setDescription('Ticket-Ersteller pingen')
     .addStringOption(o => o.setName('nachricht').setDescription('Optionale Nachricht')),
   new SlashCommandBuilder().setName('user-hinzufuegen').setDescription('User zum Ticket hinzufügen')
@@ -61,9 +80,19 @@ const reply = (i, content, extra = {}) => i.reply({ content, flags: MessageFlags
 const fmt = (s) => s.replace(/\\n/g, '\n');
 const stars = (n) => '⭐'.repeat(n) + '▫️'.repeat(5 - n);
 
+const getStaffRoles = (cat) => {
+  if (!cat) return [];
+  if (Array.isArray(cat.staffRoles)) return [...new Set(cat.staffRoles.filter(Boolean))];
+  if (cat.staffRole) return [cat.staffRole];
+  return [];
+};
+
+const formatStaffMentions = (roles) => roles.map(id => `<@&${id}>`).join(' ');
+
 const isStaff = (i, t) => {
   const cat = cfg(i.guildId).categories[t.category];
-  return i.memberPermissions.has(admin) || (cat?.staffRole && i.member.roles.cache.has(cat.staffRole));
+  const roles = getStaffRoles(cat);
+  return i.memberPermissions.has(admin) || roles.some(id => i.member.roles.cache.has(id));
 };
 
 // ---------- Bewertung anfragen (per DM) ----------
@@ -74,15 +103,19 @@ async function askForRating(client, i, t) {
   pending()[key] = { guildId: i.guildId, userId: t.userId, staff: t.claimedBy, category: t.category };
   save();
   const row = new ActionRowBuilder().addComponents(
-    [1, 2, 3, 4, 5].map(n => new ButtonBuilder().setCustomId(`rate:${key}:${n}`).setLabel(`${n} ⭐`).setStyle(ButtonStyle.Secondary)));
+    [1, 2, 3, 4, 5].map(n =>
+      new ButtonBuilder().setCustomId(`rate:${key}:${n}`).setLabel(`${n} ⭐`).setStyle(ButtonStyle.Secondary)
+    )
+  );
   const user = await client.users.fetch(t.userId).catch(() => null);
   await user?.send({
     embeds: [new EmbedBuilder().setColor(0xfee75c).setTitle('Wie war dein Support?')
       .setDescription(`Dein Ticket auf **${i.guild.name}** wurde geschlossen.\nBitte bewerte den Support von 1 bis 5 Sternen.`)],
     components: [row],
-  }).catch(() => { delete pending()[key]; save(); }); // DMs aus -> keine Bewertung möglich
+  }).catch(() => { delete pending()[key]; save(); });
 }
 
+// ---------- Aktionen im Ticket ----------
 async function closeTicket(i, t, client) {
   const c = cfg(i.guildId);
   if (!isStaff(i, t) && i.user.id !== t.userId) return reply(i, '❌ Keine Berechtigung.');
@@ -94,8 +127,9 @@ async function closeTicket(i, t, client) {
       { name: 'Ersteller', value: `<@${t.userId}>`, inline: true },
       { name: 'Kategorie', value: t.category, inline: true },
       { name: 'Geclaimt von', value: t.claimedBy ? `<@${t.claimedBy}>` : '–', inline: true },
-      { name: 'Priorität', value: PRIO[t.priority].label, inline: true },
-      { name: 'Geschlossen von', value: `<@${i.user.id}>`, inline: true })] });
+      { name: 'Priorität', value: PRIO[t.priority]?.label || '🟡 Mittel', inline: true },
+      { name: 'Geschlossen von', value: `<@${i.user.id}>`, inline: true }
+    )] });
   }
   await askForRating(client, i, t);
   delete c.tickets[i.channelId]; save();
@@ -107,6 +141,62 @@ async function claim(i, t) {
   if (t.claimedBy) return reply(i, `❌ Bereits von <@${t.claimedBy}> übernommen.`);
   t.claimedBy = i.user.id; save();
   return i.reply({ embeds: [new EmbedBuilder().setColor(0x57f287).setDescription(`✅ ${i.user} hat dieses Ticket übernommen.`)] });
+}
+
+async function setPriority(i, t, stufe) {
+  if (!PRIO[stufe]) return reply(i, '❌ Ungültige Priorität.');
+  t.priority = stufe; save();
+  const p = PRIO[stufe];
+  await i.channel.setName(`${stufe}-${i.channel.name.replace(/^(niedrig|mittel|hoch|dringend)-/, '')}`.slice(0, 90)).catch(() => {});
+  return i.reply({ embeds: [new EmbedBuilder().setColor(p.color).setDescription(`Priorität: **${p.label}** (von ${i.user})`)] });
+}
+
+async function pingStaff(i, t, c) {
+  const roles = getStaffRoles(c.categories[t.category]);
+  if (!roles.length) return reply(i, '❌ Keine Staff-Rollen für diese Kategorie gesetzt.');
+  return i.reply(`🔔 ${formatStaffMentions(roles)}, Hilfe benötigt!`);
+}
+
+async function notifyCreator(i, t, msg) {
+  return i.reply(`🔔 <@${t.userId}> ${msg || 'Bitte schau in dein Ticket.'}`);
+}
+
+async function addUserToTicket(i, userId) {
+  const member = await i.guild.members.fetch(userId).catch(() => null);
+  if (!member) return reply(i, '❌ User nicht auf diesem Server gefunden.');
+  await i.channel.permissionOverwrites.edit(member.id, {
+    ViewChannel: true,
+    SendMessages: true,
+    ReadMessageHistory: true,
+    AttachFiles: true,
+  });
+  return i.reply(`✅ ${member} wurde zum Ticket hinzugefügt.`);
+}
+
+function buildTicketComponents() {
+  const prioMenu = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('t_prio')
+      .setPlaceholder('Priorität / Dringlichkeit einstellen …')
+      .addOptions(
+        Object.entries(PRIO).map(([k, v]) =>
+          new StringSelectMenuOptionBuilder().setLabel(v.label).setValue(k)
+        )
+      )
+  );
+
+  const row1 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('t_claim').setLabel('Übernehmen').setEmoji('🙋').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('t_ping_staff').setLabel('Staff rufen').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('t_notify_user').setLabel('Ersteller pingen').setEmoji('📣').setStyle(ButtonStyle.Secondary),
+  );
+
+  const row2 = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('t_add_user').setLabel('Person hinzufügen').setEmoji('➕').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('t_close').setLabel('Schließen').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+  );
+
+  return [prioMenu, row1, row2];
 }
 
 async function handle(i, client) {
@@ -128,7 +218,8 @@ async function handle(i, client) {
         { name: 'Bewertung', value: stars(s) },
         { name: 'Von', value: `<@${p.userId}>`, inline: true },
         { name: 'Betreuer', value: p.staff ? `<@${p.staff}>` : '–', inline: true },
-        { name: 'Kategorie', value: p.category, inline: true })] });
+        { name: 'Kategorie', value: p.category, inline: true }
+      )] });
     return true;
   }
 
@@ -143,13 +234,19 @@ async function handle(i, client) {
     const open = Object.values(c.tickets).filter(t => t.userId === i.user.id).length;
     if (open >= c.maxTickets) { await reply(i, `❌ Du hast bereits ${open} offene(s) Ticket(s) (Maximum: ${c.maxTickets}).`); return true; }
 
-    const perms = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles];
+    const staffRoles = getStaffRoles(cat);
+    const perms = [
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.ReadMessageHistory,
+      PermissionFlagsBits.AttachFiles,
+    ];
     const overwrites = [
       { id: i.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: i.user.id, allow: perms },
       { id: i.client.user.id, allow: [...perms, PermissionFlagsBits.ManageChannels] },
+      ...staffRoles.map(roleId => ({ id: roleId, allow: perms })),
     ];
-    if (cat.staffRole) overwrites.push({ id: cat.staffRole, allow: perms });
 
     const ch = await i.guild.channels.create({
       name: `${key}-${i.user.username}`.slice(0, 90),
@@ -160,25 +257,82 @@ async function handle(i, client) {
     c.tickets[ch.id] = { userId: i.user.id, category: key, claimedBy: null, priority: 'mittel' }; save();
 
     const text = fmt(cat.welcome || 'Hallo {user}, beschreibe dein Anliegen. Das Team meldet sich bald.')
-      .replace(/{user}/g, `<@${i.user.id}>`).replace(/{kategorie}/g, cat.name);
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('t_claim').setLabel('Claim').setEmoji('🙋').setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId('t_close').setLabel('Schließen').setEmoji('🔒').setStyle(ButtonStyle.Danger));
+      .replace(/{user}/g, `<@${i.user.id}>`)
+      .replace(/{kategorie}/g, cat.name);
+
+    const mentions = [`<@${i.user.id}>`, formatStaffMentions(staffRoles)].filter(Boolean).join(' ');
     await ch.send({
-      content: `<@${i.user.id}>${cat.staffRole ? ` <@&${cat.staffRole}>` : ''}`,
+      content: mentions,
       embeds: [new EmbedBuilder().setTitle(`${cat.emoji || '🎫'} ${cat.name}`).setDescription(text).setColor(c.panel.color)],
-      components: [row],
+      components: buildTicketComponents(),
     });
     await reply(i, `✅ Ticket erstellt: ${ch}`);
     return true;
   }
 
-  // ---------- Buttons im Ticket ----------
-  if (i.isButton() && (i.customId === 't_claim' || i.customId === 't_close')) {
+  // ---------- Select-Menü im Ticket (Priorität) ----------
+  if (i.isStringSelectMenu() && i.customId === 't_prio') {
     const t = c.tickets[i.channelId];
     if (!t) { await reply(i, '❌ Das ist kein Ticket.'); return true; }
-    await (i.customId === 't_claim' ? claim(i, t) : closeTicket(i, t, client));
+    if (!isStaff(i, t)) { await reply(i, '❌ Nur Staff.'); return true; }
+    await setPriority(i, t, i.values[0]);
     return true;
+  }
+
+  // ---------- Buttons im Ticket ----------
+  if (i.isButton() && i.customId.startsWith('t_')) {
+    const t = c.tickets[i.channelId];
+    if (!t) { await reply(i, '❌ Das ist kein Ticket.'); return true; }
+
+    if (i.customId === 't_claim') { await claim(i, t); return true; }
+    if (i.customId === 't_close') { await closeTicket(i, t, client); return true; }
+    if (!isStaff(i, t)) { await reply(i, '❌ Nur Staff.'); return true; }
+
+    if (i.customId === 't_ping_staff') {
+      await pingStaff(i, t, c);
+      return true;
+    }
+    if (i.customId === 't_notify_user') {
+      const modal = new ModalBuilder().setCustomId('m_notify_user').setTitle('Ersteller benachrichtigen');
+      const input = new TextInputBuilder()
+        .setCustomId('msg')
+        .setLabel('Nachricht (leer = Standard-Ping)')
+        .setStyle(TextInputStyle.Paragraph)
+        .setRequired(false);
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      await i.showModal(modal);
+      return true;
+    }
+    if (i.customId === 't_add_user') {
+      const modal = new ModalBuilder().setCustomId('m_add_user').setTitle('Person zum Ticket hinzufügen');
+      const input = new TextInputBuilder()
+        .setCustomId('user_id')
+        .setLabel('User-ID oder @Erwähnung')
+        .setStyle(TextInputStyle.Short)
+        .setRequired(true);
+      modal.addComponents(new ActionRowBuilder().addComponents(input));
+      await i.showModal(modal);
+      return true;
+    }
+  }
+
+  // ---------- Modals im Ticket ----------
+  if (i.isModalSubmit() && i.customId.startsWith('m_')) {
+    const t = c.tickets[i.channelId];
+    if (!t) { await reply(i, '❌ Das ist kein Ticket.'); return true; }
+    if (!isStaff(i, t)) { await reply(i, '❌ Nur Staff.'); return true; }
+
+    if (i.customId === 'm_notify_user') {
+      const msg = i.fields.getTextInputValue('msg')?.trim();
+      await notifyCreator(i, t, msg);
+      return true;
+    }
+    if (i.customId === 'm_add_user') {
+      const raw = i.fields.getTextInputValue('user_id').trim();
+      const userId = raw.replace(/[<@!>]/g, '');
+      await addUserToTicket(i, userId);
+      return true;
+    }
   }
 
   if (!i.isChatInputCommand()) return false;
@@ -203,14 +357,21 @@ async function handle(i, client) {
     const key = name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').slice(0, 30);
     const old = c.categories[key] || {};
     if (!old.name && Object.keys(c.categories).length >= 25) { await reply(i, '❌ Maximal 25 Kategorien.'); return true; }
+
+    const pickedRoles = [1, 2, 3, 4, 5]
+      .map(idx => i.options.getRole(`staff-rolle-${idx}`)?.id)
+      .filter(Boolean);
+    const staffRoles = pickedRoles.length ? [...new Set(pickedRoles)] : getStaffRoles(old);
+
     c.categories[key] = {
       name,
       emoji: i.options.getString('emoji') ?? old.emoji ?? null,
       description: i.options.getString('beschreibung') ?? old.description ?? null,
-      staffRole: i.options.getRole('staff-rolle')?.id ?? old.staffRole ?? null,
+      staffRoles,
       parent: i.options.getChannel('discord-kategorie')?.id ?? old.parent ?? null,
       welcome: i.options.getString('willkommen') ?? old.welcome ?? null,
     };
+    delete c.categories[key].staffRole;
     save(); await reply(i, `✅ Kategorie **${name}** gespeichert. Panel neu senden, damit sie erscheint.`); return true;
   }
   if (n === 'kategorie-entfernen') {
@@ -219,8 +380,10 @@ async function handle(i, client) {
     delete c.categories[key]; save(); await reply(i, '🗑️ Entfernt.'); return true;
   }
   if (n === 'kategorie-liste') {
-    const list = Object.values(c.categories).map(k =>
-      `${k.emoji || '🎫'} **${k.name}** – Staff: ${k.staffRole ? `<@&${k.staffRole}>` : '–'} – Kategorie: ${k.parent ? `<#${k.parent}>` : '–'}`).join('\n');
+    const list = Object.values(c.categories).map(k => {
+      const roles = getStaffRoles(k);
+      return `${k.emoji || '🎫'} **${k.name}** – Staff: ${roles.length ? formatStaffMentions(roles) : '–'} – Kategorie: ${k.parent ? `<#${k.parent}>` : '–'}`;
+    }).join('\n');
     await reply(i, list || 'Keine Kategorien. Erstelle eine mit `/kategorie-setzen`.'); return true;
   }
   if (n === 'ticket-config') {
@@ -273,28 +436,10 @@ async function handle(i, client) {
   if (n === 'schliessen') { await closeTicket(i, t, client); return true; }
   if (!isStaff(i, t)) { await reply(i, '❌ Nur Staff.'); return true; }
 
-  if (n === 'prioritaet') {
-    t.priority = i.options.getString('stufe'); save();
-    const p = PRIO[t.priority];
-    await i.channel.setName(`${t.priority}-${i.channel.name.replace(/^(niedrig|mittel|hoch|dringend)-/, '')}`.slice(0, 90)).catch(() => {});
-    await i.reply({ embeds: [new EmbedBuilder().setColor(p.color).setDescription(`Priorität: **${p.label}** (von ${i.user})`)] });
-    return true;
-  }
-  if (n === 'staff-rufen') {
-    const role = c.categories[t.category]?.staffRole;
-    await i.reply(role ? `🔔 <@&${role}>, Hilfe benötigt!` : '❌ Keine Staff-Rolle für diese Kategorie gesetzt.');
-    return true;
-  }
-  if (n === 'ersteller-benachrichtigen') {
-    await i.reply(`🔔 <@${t.userId}> ${i.options.getString('nachricht') || 'Bitte schau in dein Ticket.'}`);
-    return true;
-  }
-  if (n === 'user-hinzufuegen') {
-    const u = i.options.getUser('user');
-    await i.channel.permissionOverwrites.edit(u.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
-    await i.reply(`✅ ${u} wurde hinzugefügt.`);
-    return true;
-  }
+  if (n === 'prioritaet') { await setPriority(i, t, i.options.getString('stufe')); return true; }
+  if (n === 'staff-rufen') { await pingStaff(i, t, c); return true; }
+  if (n === 'ersteller-benachrichtigen') { await notifyCreator(i, t, i.options.getString('nachricht')); return true; }
+  if (n === 'user-hinzufuegen') { await addUserToTicket(i, i.options.getUser('user').id); return true; }
   return false;
 }
 
