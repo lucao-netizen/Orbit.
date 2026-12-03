@@ -35,6 +35,7 @@ const kategorieCmd = new SlashCommandBuilder()
   .addRoleOption(o => o.setName('staff-rolle-3').setDescription('3. Staff-Rolle (optional)'))
   .addRoleOption(o => o.setName('staff-rolle-4').setDescription('4. Staff-Rolle (optional)'))
   .addRoleOption(o => o.setName('staff-rolle-5').setDescription('5. Staff-Rolle (optional)'))
+  .addIntegerOption(o => o.setName('kapazitaet').setDescription('Optionales Limit für Auslastung (z.B. 10)').setMinValue(1).setMaxValue(500))
   .addChannelOption(o => o.setName('discord-kategorie').setDescription('Discord-Kategorie für diese Tickets').addChannelTypes(ChannelType.GuildCategory))
   .addStringOption(o => o.setName('willkommen').setDescription('Nachricht im Ticket. {user} {kategorie} \\n = Zeilenumbruch'))
   .setDefaultMemberPermissions(admin);
@@ -95,6 +96,68 @@ const isStaff = (i, t) => {
   return i.memberPermissions.has(admin) || roles.some(id => i.member.roles.cache.has(id));
 };
 
+// ---------- Panel & Auslastung ----------
+function getOpenCountByCategory(c) {
+  const counts = {};
+  for (const t of Object.values(c.tickets || {})) {
+    counts[t.category] = (counts[t.category] || 0) + 1;
+  }
+  return counts;
+}
+
+function formatLoadLine(catKey, cat, openCount) {
+  const prefix = cat.emoji ? `${cat.emoji} ` : '• ';
+  if (cat.capacity && cat.capacity > 0) {
+    const pct = Math.min(100, Math.round((openCount / cat.capacity) * 100));
+    const status = pct >= 85 ? '🔴 Hoch' : pct >= 50 ? '🟡 Mittel' : '🟢 Verfügbar';
+    return `${prefix}**${cat.name}:** ${status} \`${openCount}/${cat.capacity}\` (**${pct}%**)`;
+  }
+  const status = openCount >= 8 ? '🔴 Hoch' : openCount >= 4 ? '🟡 Mittel' : '🟢 Verfügbar';
+  return `${prefix}**${cat.name}:** ${status} (**${openCount}** offen)`;
+}
+
+function buildPanelPayload(c) {
+  const cats = Object.entries(c.categories || {});
+  const counts = getOpenCountByCategory(c);
+
+  const loadLines = cats.map(([k, v]) => formatLoadLine(k, v, counts[k] || 0)).join('\n');
+  const baseDesc = c.panel?.description || 'Wähle unten eine Kategorie aus, um ein Ticket zu eröffnen.';
+  const description = loadLines
+    ? `${baseDesc}\n\n### 📊 Ticket-Auslastung\n${loadLines}`
+    : baseDesc;
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('ticket_select')
+    .setPlaceholder('Kategorie auswählen …')
+    .addOptions(
+      cats.map(([k, v]) => {
+        const opt = new StringSelectMenuOptionBuilder().setLabel(v.name).setValue(k);
+        if (v.description) opt.setDescription(v.description.slice(0, 100));
+        if (v.emoji) opt.setEmoji(v.emoji);
+        return opt;
+      })
+    );
+
+  return {
+    embeds: [
+      new EmbedBuilder()
+        .setTitle(c.panel?.title || '🎫 Support-Tickets')
+        .setDescription(description)
+        .setColor(c.panel?.color || '#6861e0'),
+    ],
+    components: [new ActionRowBuilder().addComponents(menu)],
+  };
+}
+
+async function refreshPanel(guild, c) {
+  if (!c.panelMessage?.channelId || !c.panelMessage?.messageId || !Object.keys(c.categories || {}).length) return;
+  const ch = await guild.channels.fetch(c.panelMessage.channelId).catch(() => null);
+  if (!ch?.messages) return;
+  const msg = await ch.messages.fetch(c.panelMessage.messageId).catch(() => null);
+  if (!msg) return;
+  await msg.edit(buildPanelPayload(c)).catch(() => {});
+}
+
 // ---------- Bewertung anfragen (per DM) ----------
 async function askForRating(client, i, t) {
   const c = cfg(i.guildId);
@@ -133,6 +196,7 @@ async function closeTicket(i, t, client) {
   }
   await askForRating(client, i, t);
   delete c.tickets[i.channelId]; save();
+  await refreshPanel(i.guild, c);
   setTimeout(() => i.channel.delete().catch(() => {}), 5000);
 }
 
@@ -255,6 +319,7 @@ async function handle(i, client) {
       permissionOverwrites: overwrites,
     });
     c.tickets[ch.id] = { userId: i.user.id, category: key, claimedBy: null, priority: 'mittel' }; save();
+    await refreshPanel(i.guild, c);
 
     const text = fmt(cat.welcome || 'Hallo {user}, beschreibe dein Anliegen. Das Team meldet sich bald.')
       .replace(/{user}/g, `<@${i.user.id}>`)
@@ -350,7 +415,9 @@ async function handle(i, client) {
       if (!/^#[0-9a-f]{6}$/i.test(o.getString('farbe'))) { await reply(i, '❌ Ungültige Farbe, nutze z.B. #ff0000'); return true; }
       c.panel.color = o.getString('farbe');
     }
-    save(); await reply(i, '✅ Panel aktualisiert. Sende es mit `/panel-senden` neu.'); return true;
+    save();
+    await refreshPanel(i.guild, c);
+    await reply(i, '✅ Panel aktualisiert.'); return true;
   }
   if (n === 'kategorie-setzen') {
     const name = i.options.getString('name');
@@ -362,27 +429,35 @@ async function handle(i, client) {
       .map(idx => i.options.getRole(`staff-rolle-${idx}`)?.id)
       .filter(Boolean);
     const staffRoles = pickedRoles.length ? [...new Set(pickedRoles)] : getStaffRoles(old);
+    const capacity = i.options.getInteger('kapazitaet') ?? old.capacity ?? null;
 
     c.categories[key] = {
       name,
       emoji: i.options.getString('emoji') ?? old.emoji ?? null,
       description: i.options.getString('beschreibung') ?? old.description ?? null,
       staffRoles,
+      capacity,
       parent: i.options.getChannel('discord-kategorie')?.id ?? old.parent ?? null,
       welcome: i.options.getString('willkommen') ?? old.welcome ?? null,
     };
     delete c.categories[key].staffRole;
-    save(); await reply(i, `✅ Kategorie **${name}** gespeichert. Panel neu senden, damit sie erscheint.`); return true;
+    save();
+    await refreshPanel(i.guild, c);
+    await reply(i, `✅ Kategorie **${name}** gespeichert.`); return true;
   }
   if (n === 'kategorie-entfernen') {
     const key = Object.keys(c.categories).find(k => c.categories[k].name.toLowerCase() === i.options.getString('name').toLowerCase());
     if (!key) { await reply(i, '❌ Nicht gefunden.'); return true; }
-    delete c.categories[key]; save(); await reply(i, '🗑️ Entfernt.'); return true;
+    delete c.categories[key]; save();
+    await refreshPanel(i.guild, c);
+    await reply(i, '🗑️ Entfernt.'); return true;
   }
   if (n === 'kategorie-liste') {
-    const list = Object.values(c.categories).map(k => {
-      const roles = getStaffRoles(k);
-      return `${k.emoji || '🎫'} **${k.name}** – Staff: ${roles.length ? formatStaffMentions(roles) : '–'} – Kategorie: ${k.parent ? `<#${k.parent}>` : '–'}`;
+    const counts = getOpenCountByCategory(c);
+    const list = Object.entries(c.categories).map(([k, v]) => {
+      const roles = getStaffRoles(v);
+      const load = v.capacity ? `${counts[k] || 0}/${v.capacity}` : `${counts[k] || 0} offen`;
+      return `${v.emoji || '🎫'} **${v.name}** (${load}) – Staff: ${roles.length ? formatStaffMentions(roles) : '–'} – Kategorie: ${v.parent ? `<#${v.parent}>` : '–'}`;
     }).join('\n');
     await reply(i, list || 'Keine Kategorien. Erstelle eine mit `/kategorie-setzen`.'); return true;
   }
@@ -411,20 +486,11 @@ async function handle(i, client) {
     return true;
   }
   if (n === 'panel-senden') {
-    const cats = Object.entries(c.categories);
-    if (!cats.length) { await reply(i, '❌ Erstelle zuerst Kategorien mit `/kategorie-setzen`.'); return true; }
-    const menu = new StringSelectMenuBuilder().setCustomId('ticket_select').setPlaceholder('Kategorie auswählen …')
-      .addOptions(cats.map(([k, v]) => {
-        const opt = new StringSelectMenuOptionBuilder().setLabel(v.name).setValue(k);
-        if (v.description) opt.setDescription(v.description.slice(0, 100));
-        if (v.emoji) opt.setEmoji(v.emoji);
-        return opt;
-      }));
+    if (!Object.keys(c.categories || {}).length) { await reply(i, '❌ Erstelle zuerst Kategorien mit `/kategorie-setzen`.'); return true; }
     const ch = i.options.getChannel('kanal');
-    await ch.send({
-      embeds: [new EmbedBuilder().setTitle(c.panel.title).setDescription(c.panel.description).setColor(c.panel.color)],
-      components: [new ActionRowBuilder().addComponents(menu)],
-    });
+    const msg = await ch.send(buildPanelPayload(c));
+    c.panelMessage = { channelId: ch.id, messageId: msg.id };
+    save();
     await reply(i, `✅ Panel gesendet in ${ch}`); return true;
   }
 
