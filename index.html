@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Orbit – Discord Bot & Dashboard</title>
+  <title>Orbit – Discord-Bot & Web-Dashboard</title>
   <style>
     :root {
-      --bg: #0b0d14;
-      --surface: #131622;
-      --surface-2: #1a1e2e;
-      --accent: #6861e0;
-      --accent-hover: #7d76f2;
-      --accent-glow: rgba(104, 97, 224, 0.35);
-      --text: #f4f5f9;
-      --muted: #9ca3bd;
+      --bg: #0c0e17;
+      --surface: #131726;
+      --surface-2: #191e31;
       --border: rgba(255, 255, 255, 0.08);
-      --ok: #3ddc84;
-      --warn: #f5b942;
-      --err: #ff6b6b;
+      --text: #f3f5fc;
+      --muted: #9aa3be;
+      --accent: #7c6cff;
+      --accent-hover: #6957f5;
+      --accent-soft: rgba(124, 108, 255, 0.14);
+      --success: #2dd48a;
+      --error: #ff5c77;
+      --radius: 16px;
     }
 
     * {
@@ -31,109 +31,47 @@
     }
 
     body {
-      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 50% -12%, rgba(104, 97, 224, 0.30), transparent 55%),
-        radial-gradient(circle at 85% 30%, rgba(104, 97, 224, 0.09), transparent 45%),
-        var(--bg);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, rgba(124, 108, 255, 0.14), transparent 45%), var(--bg);
       color: var(--text);
       line-height: 1.6;
-      overflow-x: hidden;
     }
 
     .container {
-      max-width: 1120px;
+      width: min(1140px, 92%);
       margin: 0 auto;
-      padding: 0 20px;
-    }
-
-    /* Auftauch-Animationen */
-    @keyframes heroFadeUp {
-      from {
-        opacity: 0;
-        transform: translateY(22px) scale(0.985);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    @keyframes pulseDot {
-      0%, 100% {
-        box-shadow: 0 0 12px var(--accent);
-        transform: scale(1);
-      }
-      50% {
-        box-shadow: 0 0 20px var(--accent-hover);
-        transform: scale(1.12);
-      }
-    }
-
-    .hero-anim {
-      opacity: 0;
-      animation: heroFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .hero-anim.d1 { animation-delay: 0.06s; }
-    .hero-anim.d2 { animation-delay: 0.14s; }
-    .hero-anim.d3 { animation-delay: 0.22s; }
-    .hero-anim.d4 { animation-delay: 0.30s; }
-
-    .reveal {
-      opacity: 0;
-      transform: translateY(24px);
-      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-                  transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .hero-anim, .reveal {
-        opacity: 1 !important;
-        transform: none !important;
-        animation: none !important;
-        transition: none !important;
-      }
-      .brand-dot { animation: none !important; }
     }
 
     /* Navigation */
-    nav {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 20px 0;
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(12, 14, 23, 0.8);
       border-bottom: 1px solid var(--border);
-      gap: 14px;
-      flex-wrap: wrap;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
     }
 
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
       font-weight: 800;
-      font-size: 1.25rem;
-      letter-spacing: 0.04em;
-    }
-
-    .brand-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: var(--accent);
-      animation: pulseDot 2.8s ease-in-out infinite;
+      font-size: 1.15rem;
+      letter-spacing: 0.4px;
+      color: var(--text);
+      text-decoration: none;
     }
 
     .nav-links {
       display: flex;
-      gap: 18px;
       align-items: center;
+      gap: 20px;
       flex-wrap: wrap;
     }
 
@@ -141,75 +79,27 @@
       color: var(--muted);
       text-decoration: none;
       font-size: 0.94rem;
-      transition: color 0.2s ease;
+      transition: color 0.2s;
     }
 
     .nav-links a:hover {
       color: var(--text);
     }
 
-    /* Hero */
-    .hero {
-      text-align: center;
-      padding: 76px 0 54px;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(104, 97, 224, 0.16);
-      border: 1px solid rgba(104, 97, 224, 0.45);
-      color: #c2beff;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 18px;
-    }
-
-    h1 {
-      font-size: clamp(2.1rem, 5vw, 3.4rem);
-      line-height: 1.15;
-      margin-bottom: 16px;
-    }
-
-    h1 span {
-      color: var(--accent-hover);
-    }
-
-    .hero p {
-      max-width: 650px;
-      margin: 0 auto 28px;
-      color: var(--muted);
-      font-size: 1.05rem;
-    }
-
-    .actions {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 11px 20px;
+      padding: 11px 18px;
       border-radius: 10px;
-      font-weight: 600;
-      text-decoration: none;
       border: 1px solid transparent;
-      cursor: pointer;
-      transition: transform 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      font-weight: 600;
       font-size: 0.94rem;
-    }
-
-    .btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      transform: none !important;
-      box-shadow: none !important;
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.2s ease;
     }
 
     .btn-primary {
@@ -217,527 +107,790 @@
       color: #fff;
     }
 
-    .btn-primary:hover:not(:disabled) {
+    .btn-primary:hover {
       background: var(--accent-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 22px var(--accent-glow);
     }
 
     .btn-secondary {
-      background: var(--surface);
+      background: var(--surface-2);
       color: var(--text);
       border-color: var(--border);
     }
 
-    .btn-secondary:hover:not(:disabled) {
-      background: var(--surface-2);
-      transform: translateY(-1px);
-      border-color: rgba(255, 255, 255, 0.18);
+    .btn-secondary:hover {
+      border-color: rgba(255, 255, 255, 0.2);
     }
 
-    /* Sections & Cards */
+    /* Hero */
+    .hero {
+      padding: 68px 0 42px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4.5vw, 3.2rem);
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 span {
+      color: var(--accent);
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 0 auto 26px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Sections */
     section {
-      padding: 50px 0;
+      padding: 44px 0;
     }
 
-    .section-title {
-      font-size: 1.7rem;
+    .section-head {
+      margin-bottom: 22px;
+    }
+
+    .section-head h2 {
+      font-size: 1.6rem;
       margin-bottom: 6px;
     }
 
-    .section-sub {
+    .section-head p {
       color: var(--muted);
-      margin-bottom: 24px;
     }
 
-    .grid {
+    .info-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 18px;
     }
 
-    .card {
+    .info-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 22px;
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(104, 97, 224, 0.45);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
-    }
-
-    .card h3 {
-      margin-bottom: 8px;
-      font-size: 1.08rem;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 0.93rem;
-    }
-
-    /* Dashboard */
-    .dash-box {
-      background: var(--surface);
-      border: 1px solid rgba(104, 97, 224, 0.35);
-      border-radius: 16px;
+      border-radius: var(--radius);
       padding: 24px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .info-card h3 {
+      margin-bottom: 10px;
+      font-size: 1.2rem;
+      color: var(--text);
+    }
+
+    .info-card p {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    /* Dashboard Box */
+    .dashboard-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px;
     }
 
     .dash-top {
       display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 14px;
       flex-wrap: wrap;
-      margin-bottom: 20px;
-      padding-bottom: 18px;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
       border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
     }
 
-    .user-controls {
+    .guild-picker {
+      min-width: 260px;
+      flex: 1;
+      max-width: 380px;
+    }
+
+    .dash-user {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
 
-    select,
-    input[type="text"],
-    input[type="number"] {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px 12px;
+    .user-badge {
+      color: var(--muted);
       font-size: 0.92rem;
-      width: 100%;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      margin-right: 4px;
     }
 
-    select:focus,
-    input:focus {
-      outline: none;
-      border-color: var(--accent-hover);
-      box-shadow: 0 0 0 3px rgba(104, 97, 224, 0.2);
+    /* Module Cards */
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .module-card {
+      text-align: left;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .module-card:hover {
+      border-color: rgba(124, 108, 255, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .module-card.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .module-card strong {
+      display: block;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .module-card span {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* Module Panel */
+    .module-panel {
+      display: none;
+      background: rgba(12, 14, 23, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 22px;
+    }
+
+    .module-panel.active {
+      display: block;
+    }
+
+    .panel-header {
+      margin-bottom: 18px;
+    }
+
+    .panel-header h3 {
+      font-size: 1.2rem;
+      margin-bottom: 4px;
+    }
+
+    .panel-header p {
+      color: var(--muted);
+      font-size: 0.92rem;
     }
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
       margin-bottom: 18px;
     }
 
-    label.field-label {
-      display: block;
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin-bottom: 6px;
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .toggle-row {
+    .field label {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .field small {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .toggles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .toggle-box {
       display: flex;
       align-items: center;
       gap: 10px;
       background: var(--surface-2);
-      padding: 12px 14px;
-      border-radius: 10px;
       border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
       cursor: pointer;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
-      user-select: none;
+      font-size: 0.92rem;
     }
 
-    .toggle-row:hover {
-      border-color: rgba(104, 97, 224, 0.4);
-      background: #202538;
-    }
-
-    .toggle-row input[type="checkbox"] {
+    .toggle-box input[type="checkbox"] {
       width: 17px;
       height: 17px;
       accent-color: var(--accent);
       cursor: pointer;
     }
 
-    .invite-banner {
-      background: rgba(245, 185, 66, 0.12);
-      border: 1px solid rgba(245, 185, 66, 0.35);
-      color: var(--warn);
-      padding: 14px 16px;
-      border-radius: 10px;
-      margin-bottom: 18px;
-      display: none;
-      justify-content: space-between;
+    .dash-footer {
+      display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 16px;
       flex-wrap: wrap;
     }
 
-    .status-note {
-      margin-top: 14px;
+    .status-msg {
       font-size: 0.92rem;
-      color: #c2beff;
-      min-height: 22px;
+      color: var(--success);
     }
 
-    .status-ok { color: var(--ok); }
-    .status-err { color: var(--err); }
+    .status-msg.error {
+      color: var(--error);
+    }
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 26px 0;
-      margin-top: 40px;
+      padding: 28px 0;
+      margin-top: 32px;
       color: var(--muted);
       font-size: 0.9rem;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
+      text-align: center;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <nav>
-      <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>ORBIT</span>
-      </div>
-      <div class="nav-links">
-        <a href="#features">Funktionen</a>
+  <header>
+    <div class="container nav">
+      <a href="#" class="brand">ORBIT</a>
+      <nav class="nav-links">
+        <a href="#ueber-uns">Über uns</a>
+        <a href="#unser-ziel">Unser Ziel</a>
+        <a href="#so-hilft-ihr-uns">So hilft ihr uns</a>
         <a href="#dashboard">Dashboard</a>
-        <a href="https://discord.gg/2MDYKhcjv" target="_blank" rel="noopener noreferrer">Support</a>
-        <a id="nav-invite" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">Bot einladen</a>
-      </div>
-    </nav>
+      </nav>
+    </div>
+  </header>
 
-    <header class="hero">
-      <div class="badge hero-anim d1">⚡ Orbit Bot • Client ID: 1578127045404135556</div>
-      <h1 class="hero-anim d2">Dein Discord-Server im <span>Web-Dashboard</span>.</h1>
-      <p class="hero-anim d3">
-        Lade Orbit auf deinen Server ein und verwalte Verifizierung, Bewerbungen, Honeypot und
-        Sicherheitssystem bequem über den Browser.
-      </p>
-      <div class="actions hero-anim d4">
-        <a id="hero-invite" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">🚀 Auf Server einladen</a>
-        <a href="#dashboard" class="btn btn-secondary">🎛️ Server konfigurieren</a>
-        <a href="https://discord.gg/2MDYKhcjv" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">💬 Support-Server</a>
-      </div>
-    </header>
-
-    <section id="features">
-      <h2 class="section-title reveal">Alle Module für deinen Server</h2>
-      <p class="section-sub reveal">Direkt mit deinem Orbit-Bot synchronisiert.</p>
-      <div class="grid">
-        <div class="card reveal">
-          <h3>🎫 Ticketsystem</h3>
-          <p>Mehrere Kategorien, Live-Auslastung, Teamrollen, Kanal-Aktionen und 1–5 ⭐ Bewertungen.</p>
-        </div>
-        <div class="card reveal">
-          <h3>🛡️ Verifizierung</h3>
-          <p>Code-Modal, Rollenvergabe &amp; -entfernung (falls gesetzt) sowie Logs.</p>
-        </div>
-        <div class="card reveal">
-          <h3>📋 Bewerbungen</h3>
-          <p>Bis zu 15 Fragen, Status Offen/Geschlossen, Auto-Panel-Update &amp; Zielkanäle.</p>
-        </div>
-        <div class="card reveal">
-          <h3>🍯 Honeypot &amp; 🔒 Sicherheit</h3>
-          <p>Honeypot mit Kick-Zähler &amp; Kick-DM sowie Anti-Invite, Anti-Link, Anti-Spam, Badwords &amp; Auto-Timeout.</p>
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <h1>Dein Discord-Server im <span>Web-Dashboard</span>.</h1>
+        <p>
+          Konfiguriere Sicherheit, Honeypot, Tickets, Verifizierung, Bewertungen und Logs zentral im Browser –
+          schnell, übersichtlich und direkt mit Orbit synchronisiert.
+        </p>
+        <div class="hero-actions">
+          <a href="#dashboard" class="btn btn-primary">Dashboard öffnen</a>
+          <a href="#so-hilft-ihr-uns" class="btn btn-secondary">Partner & Feedback</a>
         </div>
       </div>
     </section>
 
+    <!-- Über uns, Unser Ziel, So hilft ihr uns -->
+    <section id="ueber-uns">
+      <div class="container">
+        <div class="info-grid">
+          <article class="info-card">
+            <h3>Über uns</h3>
+            <p>
+              Orbit entsteht mit dem klaren Anspruch, Server-Verwaltung auf Discord spürbar einfacher und moderner zu machen.
+              Statt unübersichtlicher Befehlslisten und umständlicher Setups bekommst du ein zentrales Web-Dashboard, mit dem
+              du dein System direkt im Browser steuerst. Wir entwickeln Orbit nah an echten Community-Anforderungen – mit Fokus
+              auf Stabilität, klaren Funktionen und schnellen Änderungen ohne langen Aufwand.
+            </p>
+          </article>
+
+          <article id="unser-ziel" class="info-card">
+            <h3>Unser Ziel</h3>
+            <p>
+              Unser Ziel ist es, Server-Teams den Rücken freizuhalten und Communities einen sicheren, angenehmen Raum zu bieten.
+              Schutzmechanismen wie Honeypot und Filter sollen im Hintergrund zuverlässig arbeiten, während Module wie Tickets,
+              Verifizierung, Bewertungen und Logs reibungslos ineinandergreifen. So bleibt mehr Zeit für Events, Gespräche
+              und das Wachstum deiner Community.
+            </p>
+          </article>
+
+          <article id="so-hilft-ihr-uns" class="info-card">
+            <h3>So hilft ihr uns</h3>
+            <p>
+              Orbit lebt vom Austausch mit den Servern, die den Bot im Alltag einsetzen. Wenn du Orbit auf deinem Server testest,
+              uns Fehler oder unklare Stellen meldest und Ideen für neue Einstellungen teilst, hilfst du uns direkt dabei, den
+              Bot noch besser zu machen. Außerdem freuen wir uns über jeden Server, der Orbit aktiv nutzt und Lust auf eine
+              Partnerschaft hat – gemeinsam holen wir das Beste aus eurer Community und unserem Projekt heraus.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
     <section id="dashboard">
-      <h2 class="section-title reveal">Server-Dashboard</h2>
-      <p class="section-sub reveal">Logge dich mit Discord ein, wähle deinen Server und speichere Änderungen direkt für Orbit.</p>
-
-      <div class="dash-box reveal">
-        <div class="dash-top">
-          <div style="min-width: 240px; flex: 1; max-width: 380px;">
-            <label class="field-label" for="guildSelect">Server auswählen</label>
-            <select id="guildSelect" disabled>
-              <option value="">Bitte zuerst mit Discord einloggen...</option>
-            </select>
-          </div>
-          <div class="user-controls">
-            <span id="userLabel" style="color: var(--muted); font-size: 0.9rem;"></span>
-            <a id="loginBtn" href="/api/auth" class="btn btn-primary">🔐 Mit Discord einloggen</a>
-            <button id="logoutBtn" type="button" class="btn btn-secondary" style="display: none;">Logout</button>
-          </div>
+      <div class="container">
+        <div class="section-head">
+          <h2>Server-Dashboard</h2>
+          <p>Wähle ein Modul aus, um dessen Einstellungen zu öffnen und für deinen Server zu speichern.</p>
         </div>
 
-        <div id="inviteBanner" class="invite-banner" role="status">
-          <span>⚠️ Orbit ist noch nicht auf diesem Server. Lade ihn zuerst ein, damit die Einstellungen greifen!</span>
-          <a id="guildInviteBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Bot auf diesen Server einladen</a>
+        <div class="dashboard-shell">
+          <!-- Server & Auth Bar -->
+          <div class="dash-top">
+            <div class="field guild-picker">
+              <label for="guildSelect">Server auswählen</label>
+              <select id="guildSelect">
+                <option value="">Server wird geladen...</option>
+              </select>
+            </div>
+
+            <div class="dash-user">
+              <span id="userBadge" class="user-badge">Nicht eingeloggt</span>
+              <a id="loginBtn" href="/api/auth" class="btn btn-primary">Mit Discord einloggen</a>
+              <button id="refreshBtn" type="button" class="btn btn-secondary">Aktualisieren</button>
+              <a id="logoutBtn" href="/api/logout" class="btn btn-secondary">Logout</a>
+            </div>
+          </div>
+
+          <!-- Klickbare Modul-Karten -->
+          <div class="module-grid" role="tablist" aria-label="Dashboard Module">
+            <button type="button" class="module-card active" data-module="security">
+              <strong>Sicherheit & Honeypot</strong>
+              <span>Honeypot, Timeout & Schutzfilter</span>
+            </button>
+
+            <button type="button" class="module-card" data-module="tickets">
+              <strong>Ticketsystem</strong>
+              <span>Kategorie, Support-Rolle & Logs</span>
+            </button>
+
+            <button type="button" class="module-card" data-module="verification">
+              <strong>Verifizierung</strong>
+              <span>Zugang, Rolle & Ablauf</span>
+            </button>
+
+            <button type="button" class="module-card" data-module="reviews">
+              <strong>Bewertungen</strong>
+              <span>Feedback-Kanal & Regeln</span>
+            </button>
+
+            <button type="button" class="module-card" data-module="logs">
+              <strong>Logs & Moderation</strong>
+              <span>Mod-, Nachrichten- & Member-Logs</span>
+            </button>
+          </div>
+
+          <form id="configForm">
+            <!-- 1. Sicherheit & Honeypot -->
+            <div id="panel-security" class="module-panel active">
+              <div class="panel-header">
+                <h3>Sicherheit & Honeypot konfigurieren</h3>
+                <p>Lege fest, wie Orbit auf verdächtige Nachrichten, Links oder den Honeypot-Kanal reagiert und welche Schutzfilter aktiv sein sollen.</p>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="honeypot_channel_id">Honeypot Kanal-ID</label>
+                  <input type="text" id="honeypot_channel_id" name="honeypot_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal-ID für den Köder-Kanal, den nur Bots oder unachtsame Accounts betreten.</small>
+                </div>
+
+                <div class="field">
+                  <label for="auto_timeout_minutes">Auto-Timeout (Minuten, 0 = aus)</label>
+                  <input type="number" id="auto_timeout_minutes" name="auto_timeout_minutes" min="0" value="5" />
+                  <small>Zeitspanne in Minuten, für die auffällige Nutzer vorübergehend stummgeschaltet werden.</small>
+                </div>
+
+                <div class="field">
+                  <label for="honeypot_kick_dm">Honeypot Kick-DM</label>
+                  <input type="text" id="honeypot_kick_dm" name="honeypot_kick_dm" placeholder="Du wurdest auf {server} gekickt..." />
+                  <small>Direktnachricht beim Kick über den Honeypot (Platzhalter: {server}, {user}).</small>
+                </div>
+              </div>
+
+              <div class="toggles-grid">
+                <label class="toggle-box">
+                  <input type="checkbox" id="honeypot_show_count" name="honeypot_show_count" checked />
+                  <span>Honeypot Kick-Anzahl anzeigen</span>
+                </label>
+
+                <label class="toggle-box">
+                  <input type="checkbox" id="anti_invite" name="anti_invite" />
+                  <span>Anti-Invite aktiv</span>
+                </label>
+
+                <label class="toggle-box">
+                  <input type="checkbox" id="anti_spam" name="anti_spam" />
+                  <span>Anti-Spam aktiv</span>
+                </label>
+
+                <label class="toggle-box">
+                  <input type="checkbox" id="anti_link" name="anti_link" />
+                  <span>Anti-Link aktiv</span>
+                </label>
+
+                <label class="toggle-box">
+                  <input type="checkbox" id="anti_caps" name="anti_caps" />
+                  <span>Anti-CAPS aktiv</span>
+                </label>
+
+                <label class="toggle-box">
+                  <input type="checkbox" id="badword_filter" name="badword_filter" />
+                  <span>Badword-Filter aktiv</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 2. Ticketsystem -->
+            <div id="panel-tickets" class="module-panel">
+              <div class="panel-header">
+                <h3>Ticketsystem einrichten</h3>
+                <p>Bestimme, wo neue Tickets erstellt werden, welches Team Zugriff erhält und wie Nutzer im Ticket begrüßt werden.</p>
+              </div>
+
+              <div class="toggles-grid" style="margin-bottom: 18px;">
+                <label class="toggle-box">
+                  <input type="checkbox" id="tickets_enabled" name="tickets_enabled" />
+                  <span>Ticketsystem aktiv</span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="ticket_category_id">Ticket-Kategorie-ID</label>
+                  <input type="text" id="ticket_category_id" name="ticket_category_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kategorie, in der Orbit neue Ticket-Kanäle anlegt.</small>
+                </div>
+
+                <div class="field">
+                  <label for="ticket_support_role_id">Support-Rollen-ID</label>
+                  <input type="text" id="ticket_support_role_id" name="ticket_support_role_id" placeholder="z.B. 123456789012345678" />
+                  <small>Rolle, die Zugriff auf neue Tickets erhält und benachrichtigt wird.</small>
+                </div>
+
+                <div class="field">
+                  <label for="ticket_log_channel_id">Log-/Transcript-Kanal-ID</label>
+                  <input type="text" id="ticket_log_channel_id" name="ticket_log_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal für geschlossene Tickets, Übersichten oder Verläufe.</small>
+                </div>
+
+                <div class="field">
+                  <label for="ticket_max_open">Max. Tickets pro Nutzer</label>
+                  <input type="number" id="ticket_max_open" name="ticket_max_open" min="1" max="10" value="1" />
+                  <small>Begrenzt, wie viele offene Tickets eine Person gleichzeitig haben darf.</small>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="ticket_welcome_message">Willkommensnachricht im Ticket</label>
+                <textarea id="ticket_welcome_message" name="ticket_welcome_message" placeholder="Hallo {user}, unser Team meldet sich gleich bei dir!"></textarea>
+                <small>Erste Nachricht beim Öffnen eines Tickets (Platzhalter: {user}, {ticket}).</small>
+              </div>
+            </div>
+
+            <!-- 3. Verifizierung -->
+            <div id="panel-verification" class="module-panel">
+              <div class="panel-header">
+                <h3>Verifizierung konfigurieren</h3>
+                <p>Lege fest, welche Rolle nach erfolgreicher Verifizierung vergeben wird und wie der Ablauf für neue Mitglieder aussieht.</p>
+              </div>
+
+              <div class="toggles-grid" style="margin-bottom: 18px;">
+                <label class="toggle-box">
+                  <input type="checkbox" id="verification_enabled" name="verification_enabled" />
+                  <span>Verifizierung aktiv</span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="verify_channel_id">Verifizierungs-Kanal-ID</label>
+                  <input type="text" id="verify_channel_id" name="verify_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal, in dem das Verifizierungs-Panel oder der Startpunkt liegt.</small>
+                </div>
+
+                <div class="field">
+                  <label for="verify_role_id">Verifiziert-Rolle-ID</label>
+                  <input type="text" id="verify_role_id" name="verify_role_id" placeholder="z.B. 123456789012345678" />
+                  <small>Rolle, die Mitglieder nach bestandener Verifizierung erhalten.</small>
+                </div>
+
+                <div class="field">
+                  <label for="verify_log_channel_id">Log-Kanal-ID</label>
+                  <input type="text" id="verify_log_channel_id" name="verify_log_channel_id" placeholder="Optionaler Kanal für Verifizierungs-Logs" />
+                  <small>Optionaler Kanal zum Protokollieren von Verifizierungen.</small>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="verify_success_message">Bestätigungstext</label>
+                <textarea id="verify_success_message" name="verify_success_message" placeholder="Du wurdest erfolgreich verifiziert und freigeschaltet!"></textarea>
+                <small>Kurze Rückmeldung nach erfolgreicher Freischaltung.</small>
+              </div>
+            </div>
+
+            <!-- 4. Bewertungen -->
+            <div id="panel-reviews" class="module-panel">
+              <div class="panel-header">
+                <h3>Bewertungen einrichten</h3>
+                <p>Steuere, wo Bewertungen landen, ob ein Mindest-Text nötig ist und wie Rückmeldungen dargestellt werden.</p>
+              </div>
+
+              <div class="toggles-grid" style="margin-bottom: 18px;">
+                <label class="toggle-box">
+                  <input type="checkbox" id="reviews_enabled" name="reviews_enabled" />
+                  <span>Bewertungen aktiv</span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="review_channel_id">Bewertungs-Kanal-ID</label>
+                  <input type="text" id="review_channel_id" name="review_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal, in dem abgegebene Bewertungen veröffentlicht werden.</small>
+                </div>
+
+                <div class="field">
+                  <label for="review_log_channel_id">Log-Kanal-ID</label>
+                  <input type="text" id="review_log_channel_id" name="review_log_channel_id" placeholder="Optionaler Log-Kanal" />
+                  <small>Optionaler Kanal für interne Übersicht oder Moderation.</small>
+                </div>
+
+                <div class="field">
+                  <label for="review_min_length">Mindestlänge für Text (Zeichen)</label>
+                  <input type="number" id="review_min_length" name="review_min_length" min="0" value="15" />
+                  <small>Legt fest, wie ausführlich eine Bewertung mindestens sein sollte.</small>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="review_confirm_message">Bestätigungsnachricht</label>
+                <input type="text" id="review_confirm_message" name="review_confirm_message" placeholder="Danke für deine Bewertung!" />
+                <small>Rückmeldung an den Nutzer, sobald die Bewertung gesendet wurde.</small>
+              </div>
+            </div>
+
+            <!-- 5. Logs & Moderation -->
+            <div id="panel-logs" class="module-panel">
+              <div class="panel-header">
+                <h3>Logs & Moderation einstellen</h3>
+                <p>Wähle aus, welche Server-Ereignisse protokolliert werden und in welchen Kanälen die Logs erscheinen sollen.</p>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="mod_log_channel_id">Mod-Log Kanal-ID</label>
+                  <input type="text" id="mod_log_channel_id" name="mod_log_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal für Moderationsaktionen wie Timeouts, Kicks oder Banns.</small>
+                </div>
+
+                <div class="field">
+                  <label for="message_log_channel_id">Nachrichten-Log Kanal-ID</label>
+                  <input type="text" id="message_log_channel_id" name="message_log_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal für bearbeitete oder gelöschte Nachrichten.</small>
+                </div>
+
+                <div class="field">
+                  <label for="member_log_channel_id">Mitglieder-Log Kanal-ID</label>
+                  <input type="text" id="member_log_channel_id" name="member_log_channel_id" placeholder="z.B. 123456789012345678" />
+                  <small>Kanal für Beitritte, Verlassen des Servers oder Rollenänderungen.</small>
+                </div>
+
+                <div class="field">
+                  <label for="default_timeout_minutes">Standard-Timeout-Dauer (Minuten)</label>
+                  <input type="number" id="default_timeout_minutes" name="default_timeout_minutes" min="0" value="10" />
+                  <small>Vorgabewert für schnelle Moderationen.</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Speichern & Status -->
+            <div class="dash-footer">
+              <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
+              <span id="statusMsg" class="status-msg">
+                Verbunden mit „Orbit“. Nach dem Speichern übernimmt Orbit Änderungen automatisch in ca. 15 Sekunden.
+              </span>
+            </div>
+          </form>
         </div>
-
-        <form id="configForm">
-          <div class="form-grid">
-            <div>
-              <label class="field-label" for="hpChannel">Honeypot Kanal-ID</label>
-              <input id="hpChannel" type="text" inputmode="numeric" placeholder="z.B. 123456789012345678" disabled />
-            </div>
-            <div>
-              <label class="field-label" for="secTimeout">Auto-Timeout (Minuten, 0 = aus)</label>
-              <input id="secTimeout" type="number" min="0" max="1440" value="5" disabled />
-            </div>
-            <div>
-              <label class="field-label" for="hpDm">Honeypot Kick-DM</label>
-              <input id="hpDm" type="text" maxlength="500" placeholder="Du wurdest auf {server} gekickt..." disabled />
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <label class="toggle-row">
-              <input id="hpShowCount" type="checkbox" checked disabled />
-              <span>Honeypot Kick-Anzahl anzeigen</span>
-            </label>
-            <label class="toggle-row">
-              <input id="antiInvite" type="checkbox" checked disabled />
-              <span>Anti-Invite aktiv</span>
-            </label>
-            <label class="toggle-row">
-              <input id="antiSpam" type="checkbox" checked disabled />
-              <span>Anti-Spam aktiv</span>
-            </label>
-            <label class="toggle-row">
-              <input id="antiLink" type="checkbox" disabled />
-              <span>Anti-Link aktiv</span>
-            </label>
-            <label class="toggle-row">
-              <input id="antiCaps" type="checkbox" disabled />
-              <span>Anti-CAPS aktiv</span>
-            </label>
-            <label class="toggle-row">
-              <input id="antiBadword" type="checkbox" disabled />
-              <span>Badword-Filter aktiv</span>
-            </label>
-          </div>
-
-          <button id="saveBtn" type="submit" class="btn btn-primary" disabled>💾 Einstellungen speichern</button>
-          <div id="saveStatus" class="status-note" role="status">
-            Klicke oben auf „Mit Discord einloggen“, um deine verwaltbaren Server zu laden.
-          </div>
-        </form>
       </div>
     </section>
+  </main>
 
-    <footer>
-      <span>© 2026 Orbit Bot</span>
-      <span><a href="https://discord.gg/2MDYKhcjv" style="color: var(--muted);" target="_blank" rel="noopener noreferrer">Support-Server</a></span>
-    </footer>
-  </div>
+  <footer>
+    <div class="container">
+      Orbit Bot & Dashboard – Entwickelt für sichere und strukturierte Discord-Communities.
+    </div>
+  </footer>
 
   <script>
-    const CLIENT_ID = '1578127045404135556';
-    const baseInviteUrl = `https://discord.com/oauth2/authorize?client_id=${CLIENT_ID}&permissions=8&scope=bot%20applications.commands`;
-    document.getElementById('nav-invite').href = baseInviteUrl;
-    document.getElementById('hero-invite').href = baseInviteUrl;
+    // Modul-Karten umschalten
+    const moduleCards = document.querySelectorAll(".module-card");
+    const modulePanels = document.querySelectorAll(".module-panel");
 
-    let guildsCache = [];
+    moduleCards.forEach((card) => {
+      card.addEventListener("click", () => {
+        const target = card.dataset.module;
 
-    // Scroll-Auftauch-Animationen
-    function setupScrollReveal() {
-      const els = document.querySelectorAll('.reveal');
-      if (!('IntersectionObserver' in window)) {
-        els.forEach(el => el.classList.add('visible'));
-        return;
-      }
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-              observer.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
-      );
-      els.forEach(el => observer.observe(el));
+        moduleCards.forEach((c) => c.classList.remove("active"));
+        modulePanels.forEach((p) => p.classList.remove("active"));
+
+        card.classList.add("active");
+        const activePanel = document.getElementById(`panel-${target}`);
+        if (activePanel) activePanel.classList.add("active");
+      });
+    });
+
+    // Daten aus Formular sammeln
+    function collectFormData() {
+      const form = document.getElementById("configForm");
+      const data = {
+        guildId: document.getElementById("guildSelect").value
+      };
+
+      form.querySelectorAll("input, select, textarea").forEach((el) => {
+        if (!el.name) return;
+        if (el.type === "checkbox") {
+          data[el.name] = el.checked;
+        } else if (el.type === "number") {
+          data[el.name] = Number(el.value);
+        } else {
+          data[el.name] = el.value.trim();
+        }
+      });
+
+      return data;
     }
 
-    function setStatus(text, type = '') {
-      const status = document.getElementById('saveStatus');
-      status.textContent = text;
-      status.className = 'status-note' + (type ? ` status-${type}` : '');
-    }
-
-    function setFormDisabled(disabled) {
-      document.querySelectorAll('#configForm input, #saveBtn').forEach(el => {
-        el.disabled = disabled;
+    // Daten in Formular schreiben
+    function applyConfigData(cfg = {}) {
+      const form = document.getElementById("configForm");
+      form.querySelectorAll("input, select, textarea").forEach((el) => {
+        if (!el.name || !(el.name in cfg)) return;
+        if (el.type === "checkbox") {
+          el.checked = Boolean(cfg[el.name]);
+        } else {
+          el.value = cfg[el.name] ?? "";
+        }
       });
     }
 
-    async function loadGuildConfig(guildId) {
-      const guild = guildsCache.find(g => g.id === guildId);
-      const banner = document.getElementById('inviteBanner');
-      if (!guild) return;
+    // Beispiel-Hook für deine API-Routen (/api/guilds, /api/config)
+    const statusMsg = document.getElementById("statusMsg");
+    const guildSelect = document.getElementById("guildSelect");
+    const userBadge = document.getElementById("userBadge");
 
-      if (!guild.botInGuild) {
-        banner.style.display = 'flex';
-        document.getElementById('guildInviteBtn').href =
-          `${baseInviteUrl}&guild_id=${encodeURIComponent(guild.id)}&disable_guild_select=true`;
-      } else {
-        banner.style.display = 'none';
-      }
-
-      setStatus('Lade Server-Konfiguration...');
+    async function loadSessionAndGuilds() {
       try {
-        const res = await fetch(`/api/config?guildId=${encodeURIComponent(guildId)}`, {
-          credentials: 'include',
-        });
-        if (!res.ok) {
-          setStatus('❌ Konfiguration konnte nicht geladen werden.', 'err');
-          return;
-        }
-
-        const data = await res.json();
-        const config = data.config || {};
-        const hp = config.honeypot || {};
-        const sec = config.security || {};
-
-        document.getElementById('hpChannel').value = hp.channelId || '';
-        document.getElementById('hpShowCount').checked = hp.showKickCount !== false;
-        document.getElementById('hpDm').value = hp.kickDm || '';
-        document.getElementById('secTimeout').value = Number.isFinite(Number(sec.timeoutMinutes))
-          ? Number(sec.timeoutMinutes)
-          : 5;
-        document.getElementById('antiInvite').checked = Boolean(sec.antiInvite);
-        document.getElementById('antiSpam').checked = Boolean(sec.antiSpam);
-        document.getElementById('antiLink').checked = Boolean(sec.antiLink);
-        document.getElementById('antiCaps').checked = Boolean(sec.antiCaps);
-        document.getElementById('antiBadword').checked = Boolean(sec.antiBadword);
-
-        setFormDisabled(false);
-        setStatus(
-          `Verbunden mit „${guild.name}“. Nach dem Speichern übernimmt Orbit Änderungen automatisch in ca. 15 Sekunden.`,
-          'ok'
-        );
-      } catch {
-        setStatus('❌ Netzwerkfehler beim Laden der Konfiguration.', 'err');
-      }
-    }
-
-    async function initDashboard() {
-      try {
-        const res = await fetch('/api/me', { credentials: 'include' });
+        const res = await fetch("/api/guilds", { credentials: "include" });
         if (!res.ok) return;
+        const payload = await res.json();
 
-        const data = await res.json();
-        guildsCache = Array.isArray(data.guilds) ? data.guilds : [];
-
-        const displayName = data.user?.globalName || data.user?.username || 'Nutzer';
-        document.getElementById('userLabel').textContent = `Eingeloggt als ${displayName}`;
-        document.getElementById('loginBtn').textContent = '🔄 Aktualisieren';
-        document.getElementById('logoutBtn').style.display = 'inline-flex';
-
-        const select = document.getElementById('guildSelect');
-        select.innerHTML = '';
-
-        if (guildsCache.length === 0) {
-          select.innerHTML = '<option value="">Keine Server mit Admin-/Verwalten-Rechten gefunden</option>';
-          select.disabled = true;
-          setFormDisabled(true);
-          setStatus('Auf keinem deiner Server hast du „Server verwalten“ oder „Administrator“.', 'err');
-          return;
+        if (payload.user) {
+          userBadge.textContent = `Eingeloggt als ${payload.user.username || payload.user.global_name || "Nutzer"}`;
         }
 
-        for (const g of guildsCache) {
-          const opt = document.createElement('option');
-          opt.value = g.id;
-          opt.textContent = `${g.name}${g.botInGuild ? ' (Orbit aktiv)' : ' (Bot fehlt)'}`;
-          select.appendChild(opt);
+        if (Array.isArray(payload.guilds) && payload.guilds.length > 0) {
+          guildSelect.innerHTML = "";
+          payload.guilds.forEach((g) => {
+            const opt = document.createElement("option");
+            opt.value = g.id;
+            opt.textContent = g.name;
+            guildSelect.appendChild(opt);
+          });
+          await loadGuildConfig(guildSelect.value);
         }
-
-        select.disabled = false;
-        select.onchange = () => loadGuildConfig(select.value);
-        await loadGuildConfig(guildsCache[0].id);
-      } catch {
-        // Noch nicht eingeloggt oder API nicht erreichbar
+      } catch (err) {
+        console.error(err);
       }
     }
 
-    document.getElementById('logoutBtn').addEventListener('click', async () => {
-      try {
-        await fetch('/api/logout', { method: 'POST', credentials: 'include' });
-      } catch {}
-      guildsCache = [];
-      document.getElementById('userLabel').textContent = '';
-      document.getElementById('loginBtn').textContent = '🔐 Mit Discord einloggen';
-      document.getElementById('logoutBtn').style.display = 'none';
-      document.getElementById('inviteBanner').style.display = 'none';
-
-      const select = document.getElementById('guildSelect');
-      select.innerHTML = '<option value="">Bitte zuerst mit Discord einloggen...</option>';
-      select.disabled = true;
-      setFormDisabled(true);
-      setStatus('Du wurdest ausgeloggt.');
-    });
-
-    document.getElementById('configForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const guildId = document.getElementById('guildSelect').value;
+    async function loadGuildConfig(guildId) {
       if (!guildId) return;
-
-      const saveBtn = document.getElementById('saveBtn');
-      saveBtn.disabled = true;
-      setStatus('Speichere Einstellungen...');
-
-      const rawTimeout = Number(document.getElementById('secTimeout').value);
-      const timeoutMinutes = Number.isFinite(rawTimeout)
-        ? Math.max(0, Math.min(1440, Math.floor(rawTimeout)))
-        : 5;
-
-      const payload = {
-        honeypot: {
-          channelId: document.getElementById('hpChannel').value.trim() || null,
-          showKickCount: document.getElementById('hpShowCount').checked,
-          kickDm: document.getElementById('hpDm').value.trim(),
-        },
-        security: {
-          timeoutMinutes,
-          antiInvite: document.getElementById('antiInvite').checked,
-          antiSpam: document.getElementById('antiSpam').checked,
-          antiLink: document.getElementById('antiLink').checked,
-          antiCaps: document.getElementById('antiCaps').checked,
-          antiBadword: document.getElementById('antiBadword').checked,
-        },
-      };
-
       try {
         const res = await fetch(`/api/config?guildId=${encodeURIComponent(guildId)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(payload),
+          credentials: "include"
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        applyConfigData(data.config || data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    guildSelect.addEventListener("change", (e) => {
+      loadGuildConfig(e.target.value);
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      loadSessionAndGuilds();
+    });
+
+    document.getElementById("configForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = collectFormData();
+
+      try {
+        const res = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload)
         });
 
-        if (res.ok) {
-          setStatus(
-            '✅ Gespeichert! Dein Orbit-Bot auf FadeHost übernimmt die Änderungen automatisch in wenigen Sekunden.',
-            'ok'
-          );
-        } else {
-          setStatus('❌ Speichern fehlgeschlagen.', 'err');
-        }
-      } catch {
-        setStatus('❌ Netzwerkfehler beim Speichern.', 'err');
-      } finally {
-        saveBtn.disabled = false;
+        if (!res.ok) throw new Error("Speichern fehlgeschlagen");
+
+        statusMsg.classList.remove("error");
+        statusMsg.textContent =
+          "Gespeichert! Nach dem Speichern übernimmt Orbit Änderungen automatisch in ca. 15 Sekunden.";
+      } catch (err) {
+        statusMsg.classList.add("error");
+        statusMsg.textContent = "Fehler beim Speichern der Einstellungen.";
       }
     });
 
-    setupScrollReveal();
-    initDashboard();
+    loadSessionAndGuilds();
   </script>
 </body>
 </html>
