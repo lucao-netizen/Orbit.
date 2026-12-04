@@ -1,80 +1,125 @@
-const { verifySession } = require('./_utils');
+// api/config.js
+const DEFAULT_CONFIG = {
+  honeypot_channel_id: "",
+  auto_timeout_minutes: 5,
+  honeypot_kick_dm: "",
+  honeypot_show_count: true,
+  anti_invite: false,
+  anti_spam: false,
+  anti_link: false,
+  anti_caps: false,
+  badword_filter: false,
 
-module.exports = async (req, res) => {
-  const session = verifySession(req.headers.cookie);
-  if (!session) return res.status(401).json({ error: 'Nicht eingeloggt' });
+  tickets_enabled: false,
+  ticket_category_id: "",
+  ticket_support_role_id: "",
+  ticket_log_channel_id: "",
+  ticket_max_open: 1,
+  ticket_welcome_message: "",
 
-  const guildId = req.query?.guildId;
-  if (!guildId || !session.guilds.some(g => g.id === guildId)) {
-    return res.status(403).json({ error: 'Keine Berechtigung für diesen Server' });
-  }
+  verification_enabled: false,
+  verify_channel_id: "",
+  verify_role_id: "",
+  verify_log_channel_id: "",
+  verify_success_message: "",
 
-  const supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const supabaseKey = process.env.SUPABASE_KEY;
+  reviews_enabled: false,
+  review_channel_id: "",
+  review_log_channel_id: "",
+  review_min_length: 15,
+  review_confirm_message: "",
+
+  mod_log_channel_id: "",
+  message_log_channel_id: "",
+  member_log_channel_id: "",
+  default_timeout_minutes: 10
+};
+
+export default async function handler(req, res) {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+
   if (!supabaseUrl || !supabaseKey) {
-    return res.status(500).json({ error: 'Supabase Variablen fehlen' });
+    return res.status(500).json({ error: "Supabase-Umgebungsvariablen fehlen in Vercel" });
   }
 
   const headers = {
     apikey: supabaseKey,
     Authorization: `Bearer ${supabaseKey}`,
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
+    Prefer: "return=representation"
   };
 
-  if (req.method === 'GET') {
-    const dbRes = await fetch(
-      `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=config`,
-      { headers }
-    );
+  if (req.method === "GET") {
+    const guildId = req.query.guildId;
+    if (!guildId) {
+      return res.status(400).json({ error: "guildId fehlt" });
+    }
+
+    const url = `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=*`;
+    const dbRes = await fetch(url, { headers });
+    if (!dbRes.ok) {
+      return res.status(500).json({ error: "Fehler beim Laden aus Supabase" });
+    }
+
     const rows = await dbRes.json();
-    const config = rows?.[0]?.config || {};
-    return res.status(200).json({ config });
+    const row = rows[0] || {};
+    const savedConfig = typeof row.config === "object" && row.config !== null ? row.config : {};
+
+    return res.status(200).json({
+      config: { ...DEFAULT_CONFIG, ...savedConfig }
+    });
   }
 
-  if (req.method === 'POST') {
+  if (req.method === "POST") {
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    const { guildId, ...incoming } = body;
+
+    if (!guildId) {
+      return res.status(400).json({ error: "guildId fehlt" });
+    }
+
+    // Bestehende Config laden, damit nichts versehentlich gelöscht wird
     const existingRes = await fetch(
       `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=config`,
       { headers }
     );
-    const existingRows = await existingRes.json();
-    const current = existingRows?.[0]?.config || {};
+    const existingRows = existingRes.ok ? await existingRes.json() : [];
+    const existingConfig =
+      existingRows[0] && typeof existingRows[0].config === "object"
+        ? existingRows[0].config
+        : {};
 
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-
-    const updated = {
-      ...current,
-      honeypot: {
-        ...(current.honeypot || {}),
-        channelId: body.honeypot?.channelId || null,
-        showKickCount: Boolean(body.honeypot?.showKickCount),
-        kickDm: typeof body.honeypot?.kickDm === 'string' ? body.honeypot.kickDm.slice(0, 500) : '',
-      },
-      security: {
-        ...(current.security || {}),
-        timeoutMinutes: Math.max(0, Math.min(1440, Number(body.security?.timeoutMinutes || 0))),
-        antiInvite: Boolean(body.security?.antiInvite),
-        antiSpam: Boolean(body.security?.antiSpam),
-        antiLink: Boolean(body.security?.antiLink),
-        antiCaps: Boolean(body.security?.antiCaps),
-        antiBadword: Boolean(body.security?.antiBadword),
-      },
+    const mergedConfig = {
+      ...DEFAULT_CONFIG,
+      ...existingConfig,
+      ...incoming
     };
 
-    const saveRes = await fetch(`${supabaseUrl}/rest/v1/guild_configs`, {
-      method: 'POST',
-      headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify({
-        guild_id: guildId,
-        config: updated,
-        updated_at: new Date().toISOString(),
-      }),
+    const upsertUrl = `${supabaseUrl}/rest/v1/guild_configs?on_conflict=guild_id`;
+    const saveRes = await fetch(upsertUrl, {
+      method: "POST",
+      headers: {
+        ...headers,
+        Prefer: "resolution=merge-duplicates,return=representation"
+      },
+      body: JSON.stringify([
+        {
+          guild_id: String(guildId),
+          config: mergedConfig,
+          updated_at: new Date().toISOString()
+        }
+      ])
     });
 
     if (!saveRes.ok) {
-      return res.status(500).json({ error: 'Speichern in Supabase fehlgeschlagen' });
+      const errText = await saveRes.text();
+      console.error("Supabase save error:", errText);
+      return res.status(500).json({ error: "Fehler beim Speichern in Supabase" });
     }
-    return res.status(200).json({ ok: true, config: updated });
+
+    return res.status(200).json({ ok: true, config: mergedConfig });
   }
 
-  res.status(405).json({ error: 'Method not allowed' });
-};
+  return res.status(405).json({ error: "Method not allowed" });
+}
