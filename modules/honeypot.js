@@ -1,4 +1,4 @@
-// Modul: Honeypot mit fester Nachricht, Kanalwahl & optionaler Kick-Anzahl
+// Modul: Honeypot mit deutlicher Warnansicht, Anpassung & anpassbarer Kick-DM
 const {
   EmbedBuilder,
   ChannelType,
@@ -12,13 +12,19 @@ const { save, cfg } = require('../utils/db');
 const admin = PermissionFlagsBits.ManageGuild;
 const reply = (i, content, extra = {}) => i.reply({ content, flags: MessageFlags.Ephemeral, ...extra });
 
-const FIXED_HONEYPOT_MESSAGE =
-  '🍯 **Honeypot-Falle aktiv!**\n\nDieser Kanal dient als Schutz gegen Spam- und Bot-Accounts. Wer hier schreibt, wird automatisch entfernt.';
+const DEFAULT_TITLE = '🚨 HONEYPOT-FALLE — NICHT SCHREIBEN! 🚨';
+const DEFAULT_DESCRIPTION =
+  '⛔ **STOPP! Dieser Kanal ist eine automatische Sicherheitsfalle.**\n\n' +
+  '• Echte Mitglieder dürfen hier **auf keinen Fall** schreiben.\n' +
+  '• Jede Nachricht löst sofort einen **automatischen Kick** aus.\n' +
+  '• Dient zum Abfangen von Spam-, Raid- und Bot-Accounts.';
+const DEFAULT_DM =
+  'Du wurdest auf **{server}** automatisch gekickt, weil du im Honeypot-Kanal (**#{kanal}**) eine Nachricht gesendet hast.';
 
 const commands = [
   new SlashCommandBuilder()
     .setName('honeypot-setup')
-    .setDescription('Honeypot-Kanal festlegen und wählen, ob die Kick-Anzahl angezeigt wird')
+    .setDescription('Honeypot-Kanal, Ansicht und Kick-DM einrichten oder anpassen')
     .addChannelOption(o =>
       o.setName('kanal')
         .setDescription('Honeypot-Kanal (z.B. #honeypot)')
@@ -34,10 +40,22 @@ const commands = [
       o.setName('aktiv')
         .setDescription('Honeypot aktivieren oder deaktivieren (Standard: an)')
     )
+    .addStringOption(o =>
+      o.setName('titel')
+        .setDescription('Eigener Warn-Titel im Honeypot-Kanal (optional)')
+    )
+    .addStringOption(o =>
+      o.setName('text')
+        .setDescription('Eigener Warntext im Kanal (\\n für Zeilenumbruch, optional)')
+    )
+    .addStringOption(o =>
+      o.setName('kick-dm')
+        .setDescription('Eigene DM beim Kick ({server} und {kanal} nutzbar, optional)')
+    )
     .setDefaultMemberPermissions(admin),
   new SlashCommandBuilder()
     .setName('honeypot-status')
-    .setDescription('Zeigt die aktuelle Honeypot-Einstellung an')
+    .setDescription('Zeigt die aktuelle Honeypot-Konfiguration an')
     .setDefaultMemberPermissions(admin),
 ].map(c => c.toJSON());
 
@@ -48,21 +66,36 @@ function getHpCfg(c) {
     showKickCount: true,
     kickCount: 0,
     enabled: false,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    kickDm: DEFAULT_DM,
   };
   c.honeypot.kickCount ??= 0;
   c.honeypot.showKickCount ??= true;
+  c.honeypot.title ??= DEFAULT_TITLE;
+  c.honeypot.description ??= DEFAULT_DESCRIPTION;
+  c.honeypot.kickDm ??= DEFAULT_DM;
   return c.honeypot;
 }
 
-function buildTrapEmbed(hp, color) {
+function formatText(raw, guild, channel) {
+  return String(raw || '')
+    .replace(/\\n/g, '\n')
+    .replace(/\{server\}/gi, guild?.name || 'Server')
+    .replace(/\{kanal\}/gi, channel?.name || 'honeypot');
+}
+
+function buildTrapEmbed(hp, guild, channel, color) {
   const embed = new EmbedBuilder()
-    .setTitle('🍯 Honeypot')
-    .setDescription(FIXED_HONEYPOT_MESSAGE)
-    .setColor(color || '#6861e0');
+    .setTitle(formatText(hp.title || DEFAULT_TITLE, guild, channel))
+    .setDescription(formatText(hp.description || DEFAULT_DESCRIPTION, guild, channel))
+    .setColor(0xed4245)
+    .setFooter({ text: `Orbit Security • ${color || '#6861e0'}` })
+    .setTimestamp();
 
   if (hp.showKickCount) {
     embed.addFields({
-      name: '👢 Bisherige Kicks',
+      name: '👢 Automatische Kicks gesamt',
       value: `**${hp.kickCount}**`,
       inline: true,
     });
@@ -77,7 +110,7 @@ async function refreshTrapMessage(guild, hp, color) {
   if (!ch?.messages) return;
   const msg = await ch.messages.fetch(hp.panelMessageId).catch(() => null);
   if (!msg) return;
-  await msg.edit({ embeds: [buildTrapEmbed(hp, color)] }).catch(() => {});
+  await msg.edit({ embeds: [buildTrapEmbed(hp, guild, ch, color)] }).catch(() => {});
 }
 
 async function handle(i) {
@@ -89,18 +122,24 @@ async function handle(i) {
     const ch = i.options.getChannel('kanal');
     const showCount = i.options.getBoolean('kick-anzahl-zeigen');
     const enabled = i.options.getBoolean('aktiv') ?? true;
+    const title = i.options.getString('titel');
+    const desc = i.options.getString('text');
+    const kickDm = i.options.getString('kick-dm');
 
     hp.channelId = ch.id;
     hp.showKickCount = showCount;
     hp.enabled = enabled;
+    if (title !== null) hp.title = title.trim() || DEFAULT_TITLE;
+    if (desc !== null) hp.description = desc.trim() || DEFAULT_DESCRIPTION;
+    if (kickDm !== null) hp.kickDm = kickDm.trim() || DEFAULT_DM;
 
-    const sent = await ch.send({ embeds: [buildTrapEmbed(hp, c.panel?.color)] });
+    const sent = await ch.send({ embeds: [buildTrapEmbed(hp, i.guild, ch, c.panel?.color)] });
     hp.panelMessageId = sent.id;
     save();
 
     await reply(
       i,
-      `✅ Honeypot in ${ch} eingerichtet (${enabled ? '🟢 Aktiv' : '🔴 Inaktiv'} | Kick-Anzahl anzeigen: **${showCount ? 'Ja' : 'Nein'}**).`
+      `✅ Honeypot in ${ch} eingerichtet (${enabled ? '🟢 Aktiv' : '🔴 Inaktiv'} | Kick-Anzahl: **${showCount ? 'Ja' : 'Nein'}**).`
     );
     return true;
   }
@@ -108,9 +147,10 @@ async function handle(i) {
   if (i.commandName === 'honeypot-status') {
     const chTxt = hp.channelId ? `<#${hp.channelId}>` : 'Nicht gesetzt';
     const countTxt = hp.showKickCount ? `Ja (**${hp.kickCount}** Kicks)` : 'Nein (ausgeblendet)';
+    const dmPreview = formatText(hp.kickDm, i.guild, { name: 'honeypot' });
     await reply(
       i,
-      `🍯 **Honeypot-Status:** ${hp.enabled ? '🟢 Aktiv' : '🔴 Inaktiv'}\n📍 **Kanal:** ${chTxt}\n👢 **Kick-Anzahl:** ${countTxt}`
+      `🍯 **Honeypot-Status:** ${hp.enabled ? '🟢 Aktiv' : '🔴 Inaktiv'}\n📍 **Kanal:** ${chTxt}\n👢 **Kick-Anzahl:** ${countTxt}\n✉️ **Kick-DM:** ${dmPreview}`
     );
     return true;
   }
@@ -133,6 +173,17 @@ async function onMessageCreate(message) {
   if (member.permissions.has(PermissionFlagsBits.Administrator) || !member.kickable) {
     return true;
   }
+
+  const dmText = formatText(hp.kickDm || DEFAULT_DM, message.guild, message.channel);
+  await message.author.send({
+    embeds: [
+      new EmbedBuilder()
+        .setTitle('👢 Automatischer Kick — Honeypot')
+        .setDescription(dmText)
+        .setColor(0xed4245)
+        .setTimestamp(),
+    ],
+  }).catch(() => {});
 
   await member.kick('Orbit Honeypot – Nachricht im Honeypot-Kanal gesendet').catch(() => {});
   hp.kickCount += 1;
