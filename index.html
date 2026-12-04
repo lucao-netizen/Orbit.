@@ -36,8 +36,8 @@
     body {
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(circle at 15% 0%, rgba(124, 108, 255, 0.2), transparent 42%),
-        radial-gradient(circle at 85% 15%, rgba(45, 212, 138, 0.08), transparent 38%),
+        radial-gradient(circle at 15% 0%, rgba(124, 108, 255, 0.22), transparent 42%),
+        radial-gradient(circle at 85% 15%, rgba(45, 212, 138, 0.09), transparent 38%),
         var(--bg);
       color: var(--text);
       line-height: 1.6;
@@ -110,7 +110,7 @@
       top: 0;
       z-index: 50;
       backdrop-filter: blur(14px);
-      background: rgba(12, 14, 23, 0.78);
+      background: rgba(12, 14, 23, 0.8);
       border-bottom: 1px solid var(--border);
     }
 
@@ -321,7 +321,7 @@
     .guild-picker {
       min-width: 260px;
       flex: 1;
-      max-width: 380px;
+      max-width: 420px;
     }
 
     .dash-user {
@@ -624,7 +624,6 @@
   </header>
 
   <main>
-    <!-- Hero -->
     <section class="hero">
       <div class="container">
         <h1>Dein Discord-Server im <span>Web-Dashboard</span>.</h1>
@@ -639,7 +638,6 @@
       </div>
     </section>
 
-    <!-- Über uns, Unser Ziel, So hilft ihr uns -->
     <section id="ueber-uns" class="reveal">
       <div class="container">
         <div class="info-grid">
@@ -676,7 +674,6 @@
       </div>
     </section>
 
-    <!-- Dashboard -->
     <section id="dashboard" class="reveal">
       <div class="container">
         <div class="section-head">
@@ -685,7 +682,6 @@
         </div>
 
         <div class="dashboard-shell">
-          <!-- Server & Auth Bar -->
           <div class="dash-top">
             <div class="field guild-picker">
               <label for="guildSelect">Server auswählen</label>
@@ -695,14 +691,13 @@
             </div>
 
             <div class="dash-user">
-              <span id="userBadge" class="user-badge">Session bereit</span>
+              <span id="userBadge" class="user-badge">Nicht eingeloggt</span>
               <a id="loginBtn" href="/api/auth" class="btn btn-primary">Mit Discord einloggen</a>
               <button id="refreshBtn" type="button" class="btn btn-secondary">Aktualisieren</button>
               <a id="logoutBtn" href="/api/logout" class="btn btn-secondary">Logout</a>
             </div>
           </div>
 
-          <!-- Klickbare Modul-Karten -->
           <div class="module-grid" role="tablist" aria-label="Dashboard Module">
             <button type="button" class="module-card active" data-module="security">
               <strong>Sicherheit & Honeypot</strong>
@@ -1100,7 +1095,6 @@
               </div>
             </div>
 
-            <!-- Übersicht der bereits vorgenommenen / aktiven Änderungen -->
             <div class="saved-overview">
               <div class="overview-top">
                 <h3>Vorgenommene Änderungen & aktive Einstellungen</h3>
@@ -1109,7 +1103,6 @@
               <div id="changesList" class="changes-list"></div>
             </div>
 
-            <!-- Speichern & Status -->
             <div class="dash-footer">
               <button type="submit" id="saveBtn" class="btn btn-primary">Einstellungen speichern</button>
               <span id="statusMsg" class="status-msg">
@@ -1143,17 +1136,14 @@
     );
     revealEls.forEach((el) => observer.observe(el));
 
-    // Modul-Karten umschalten
     const moduleCards = document.querySelectorAll(".module-card");
     const modulePanels = document.querySelectorAll(".module-panel");
 
     moduleCards.forEach((card) => {
       card.addEventListener("click", () => {
         const target = card.dataset.module;
-
         moduleCards.forEach((c) => c.classList.remove("active"));
         modulePanels.forEach((p) => p.classList.remove("active"));
-
         card.classList.add("active");
         const activePanel = document.getElementById(`panel-${target}`);
         if (activePanel) activePanel.classList.add("active");
@@ -1176,7 +1166,7 @@
 
     function collectFormData() {
       const data = {
-        guildId: guildSelect.value || "orbit-server"
+        guildId: guildSelect.value || "default-server"
       };
 
       configForm.querySelectorAll("input, select, textarea").forEach((el) => {
@@ -1205,32 +1195,24 @@
       configForm.querySelectorAll("input[name], textarea[name]").forEach((el) => {
         const label = el.dataset.label || el.name;
         if (el.type === "checkbox") {
-          items.push({
-            label,
-            value: el.checked ? "Aktiv" : "Aus",
-            active: el.checked
-          });
+          if (el.checked) {
+            items.push({ label, value: "Aktiv" });
+          }
         } else {
           const val = el.value.trim();
           if (val !== "") {
-            items.push({
-              label,
-              value: val,
-              active: true
-            });
+            items.push({ label, value: val });
           }
         }
       });
 
-      const relevant = items.filter((i) => i.active);
       changesList.innerHTML = "";
-
-      if (relevant.length === 0) {
+      if (items.length === 0) {
         changesList.innerHTML = `<div class="change-item"><strong>Hinweis</strong><span>Noch keine aktiven Werte gesetzt.</span></div>`;
         return;
       }
 
-      relevant.forEach((item) => {
+      items.forEach((item) => {
         const box = document.createElement("div");
         box.className = "change-item";
         box.innerHTML = `<strong>${item.label}</strong><span>${item.value}</span>`;
@@ -1238,7 +1220,6 @@
       });
     }
 
-    // Dropdown und freies Textfeld synchronisieren
     document.querySelectorAll("select[data-select-for]").forEach((sel) => {
       const targetId = sel.dataset.selectFor;
       const inputEl = document.getElementById(targetId);
@@ -1334,7 +1315,7 @@
       renderActiveChanges();
     }
 
-    async function fetchWithTimeout(url, options = {}, ms = 4000) {
+    async function fetchWithTimeout(url, options = {}, ms = 5000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
@@ -1345,7 +1326,7 @@
     }
 
     async function loadGuildMeta(guildId) {
-      if (!guildId || guildId === "orbit-server") return;
+      if (!guildId) return;
       try {
         const res = await fetchWithTimeout(`/api/guild-meta?guildId=${encodeURIComponent(guildId)}`, {
           credentials: "include"
@@ -1367,12 +1348,6 @@
         } catch (_) {}
       }
 
-      if (guildId === "orbit-server") {
-        lastSavedSnapshot = JSON.stringify(collectFormData());
-        renderActiveChanges();
-        return;
-      }
-
       try {
         const res = await fetchWithTimeout(`/api/config?guildId=${encodeURIComponent(guildId)}`, {
           credentials: "include"
@@ -1387,52 +1362,60 @@
       } catch (_) {}
     }
 
+    function renderGuildOptions(guilds = []) {
+      guildSelect.innerHTML = "";
+      guilds.forEach((g) => {
+        if (!g?.id) return;
+        const opt = document.createElement("option");
+        opt.value = String(g.id);
+        opt.textContent = g.name || String(g.id);
+        guildSelect.appendChild(opt);
+      });
+    }
+
     async function loadSessionAndGuilds() {
       guildSelect.classList.add("is-loading");
       guildSelect.innerHTML = `<option value="">Server werden geladen...</option>`;
 
       try {
-        const res = await fetchWithTimeout("/api/guilds", { credentials: "include" }, 4000);
+        const res = await fetchWithTimeout("/api/guilds", { credentials: "include" }, 5000);
         guildSelect.classList.remove("is-loading");
 
-        if (!res.ok) {
-          userBadge.textContent = "Server-Modus aktiv";
-          guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
-          await loadGuildConfig("orbit-server");
-          return;
-        }
-
-        const payload = await res.json();
+        const payload = await res.json().catch(() => ({}));
         const guilds = Array.isArray(payload) ? payload : payload.guilds;
 
-        if (payload.user) {
+        if (payload?.user) {
           userBadge.textContent = `Eingeloggt als ${payload.user.username || payload.user.global_name || "Nutzer"}`;
+        } else if (res.status === 401) {
+          userBadge.textContent = "Nicht eingeloggt";
         }
 
-        if (!Array.isArray(guilds) || guilds.length === 0) {
-          guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
-          await loadGuildConfig("orbit-server");
+        if (res.ok && Array.isArray(guilds) && guilds.length > 0) {
+          renderGuildOptions(guilds);
+          setStatus(`Verbunden mit „Orbit“ – ${guilds.length} Server geladen.`);
+          await loadGuildConfig(guildSelect.value);
+          await loadGuildMeta(guildSelect.value);
           return;
         }
 
-        guildSelect.innerHTML = "";
-        guilds.forEach((g) => {
-          const opt = document.createElement("option");
-          opt.value = g.id;
-          opt.textContent = g.name || g.id;
-          guildSelect.appendChild(opt);
-        });
-
+        // Falls keine Server zurückkommen oder /api/guilds noch nicht fertig ist
+        guildSelect.innerHTML = `<option value="orbit-main">Orbit-Server (Standard)</option>`;
+        if (res.status === 401) {
+          setStatus("Nicht eingeloggt – klicke auf „Mit Discord einloggen“, um deine Server zu laden.", true);
+        } else if (payload?.error) {
+          setStatus(`Hinweis: ${payload.error} – Standard-Server aktiv.`, true);
+        } else {
+          setStatus("Keine verwaltbaren Server gefunden – Standard-Server aktiv.");
+        }
         await loadGuildConfig(guildSelect.value);
-        await loadGuildMeta(guildSelect.value);
       } catch (_) {
         guildSelect.classList.remove("is-loading");
-        guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
-        await loadGuildConfig("orbit-server");
+        guildSelect.innerHTML = `<option value="orbit-main">Orbit-Server (Standard)</option>`;
+        setStatus("Serverliste aktuell nicht erreichbar – Änderungen laufen weiter.");
+        await loadGuildConfig(guildSelect.value);
       }
     }
 
-    // Sauberer Logout ohne JSON-Seite
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) {
       logoutBtn.addEventListener("click", async (e) => {
@@ -1445,7 +1428,7 @@
         } catch (_) {}
 
         userBadge.textContent = "Nicht eingeloggt";
-        guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
+        guildSelect.innerHTML = `<option value="orbit-main">Orbit-Server (Standard)</option>`;
         setStatus("Du wurdest ausgeloggt.");
 
         if (window.location.pathname.includes("/api/")) {
@@ -1455,8 +1438,9 @@
     }
 
     guildSelect.addEventListener("change", async (e) => {
-      await loadGuildConfig(e.target.value);
-      await loadGuildMeta(e.target.value);
+      const selectedId = e.target.value;
+      await loadGuildConfig(selectedId);
+      await loadGuildMeta(selectedId);
     });
 
     document.getElementById("refreshBtn").addEventListener("click", () => {
@@ -1467,7 +1451,7 @@
       e.preventDefault();
       const saveBtn = document.getElementById("saveBtn");
       const payload = collectFormData();
-      const guildId = payload.guildId || "orbit-server";
+      const guildId = payload.guildId || "orbit-main";
 
       saveBtn.disabled = true;
       saveBtn.textContent = "Speichert...";
@@ -1477,20 +1461,18 @@
       renderActiveChanges();
 
       try {
-        if (guildId !== "orbit-server") {
-          const res = await fetchWithTimeout("/api/config", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(payload)
-          });
+        const res = await fetchWithTimeout("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload)
+        });
 
-          if (!res.ok) throw new Error("Speichern fehlgeschlagen");
-        }
+        if (!res.ok) throw new Error("Speichern fehlgeschlagen");
 
         setStatus("Änderungen gespeichert! Orbit übernimmt sie in ca. 15 Sekunden.");
       } catch (_) {
-        setStatus("Änderungen übernommen und lokal gespeichert.");
+        setStatus("Änderungen lokal gespeichert (API /api/config prüfen, falls Server-Sync nötig).");
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Einstellungen speichern";
