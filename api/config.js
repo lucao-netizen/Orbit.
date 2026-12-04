@@ -29,7 +29,7 @@ function sanitizeIncoming(incoming = {}) {
 
 module.exports = async (req, res) => {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
   if (!url || !key) {
     return res.status(500).json({ error: 'Supabase-Umgebungsvariablen fehlen in Vercel' });
   }
