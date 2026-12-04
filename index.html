@@ -1432,6 +1432,28 @@
       }
     }
 
+    // Sauberer Logout ohne JSON-Seite
+    const logoutBtn = document.getElementById("logoutBtn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        try {
+          await fetch("/api/logout", {
+            method: "POST",
+            credentials: "include"
+          }).catch(() => fetch("/api/logout", { credentials: "include" }));
+        } catch (_) {}
+
+        userBadge.textContent = "Nicht eingeloggt";
+        guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
+        setStatus("Du wurdest ausgeloggt.");
+
+        if (window.location.pathname.includes("/api/")) {
+          window.location.href = "/";
+        }
+      });
+    }
+
     guildSelect.addEventListener("change", async (e) => {
       await loadGuildConfig(e.target.value);
       await loadGuildMeta(e.target.value);
