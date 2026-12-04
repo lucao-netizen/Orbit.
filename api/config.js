@@ -27,9 +27,17 @@ function sanitizeIncoming(incoming = {}) {
   return clean;
 }
 
+function normalizeSupabaseUrl(rawUrl) {
+  return String(rawUrl || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/rest\/v1$/i, '');
+}
+
 module.exports = async (req, res) => {
-  const url = process.env.SUPABASE_URL;
- const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
+  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL);
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
+
   if (!url || !key) {
     return res.status(500).json({ error: 'Supabase-Umgebungsvariablen fehlen in Vercel' });
   }
