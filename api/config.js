@@ -32,7 +32,6 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'POST') {
-    // Vorhandene Config laden, damit andere Module (Tickets, Bewerbungen etc.) nicht überschrieben werden
     const existingRes = await fetch(
       `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=config`,
       { headers }
@@ -57,6 +56,7 @@ module.exports = async (req, res) => {
         antiSpam: Boolean(body.security?.antiSpam),
         antiLink: Boolean(body.security?.antiLink),
         antiCaps: Boolean(body.security?.antiCaps),
+        antiBadword: Boolean(body.security?.antiBadword),
       },
     };
 
