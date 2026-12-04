@@ -5,34 +5,54 @@ export default async function handler(req, res) {
   }
 
   const cookies = parseCookies(req.headers.cookie || "");
-  // Falls dein Cookie beim Login anders heißt, Namen hier ergänzen:
-  const rawSession =
-    cookies.orbit_session ||
-    cookies.discord_session ||
-    cookies.session ||
-    cookies.token;
 
-  if (!rawSession) {
-    return res.status(401).json({ error: "Nicht eingeloggt" });
+  // Alle Cookie-Werte durchsuchen, falls der Name anders lautet
+  const candidates = [
+    cookies.orbit_session,
+    cookies.discord_session,
+    cookies.session,
+    cookies.auth,
+    cookies.token,
+    ...Object.values(cookies)
+  ].filter(Boolean);
+
+  if (candidates.length === 0) {
+    return res.status(401).json({ error: "Kein Session-Cookie gefunden" });
   }
 
   try {
-    let session = null;
-    try {
-      session = JSON.parse(rawSession);
-    } catch {
-      session = null;
+    let accessToken = null;
+    let user = null;
+    let guilds = null;
+
+    for (const raw of candidates) {
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        try {
+          parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+        } catch {
+          parsed = null;
+        }
+      }
+
+      if (parsed && typeof parsed === "object") {
+        accessToken =
+          accessToken ||
+          parsed.access_token ||
+          parsed.discord_access_token ||
+          parsed.token ||
+          null;
+        user = user || parsed.user || null;
+        guilds = guilds || (Array.isArray(parsed.guilds) ? parsed.guilds : null);
+      } else if (!accessToken && typeof raw === "string" && raw.length > 20) {
+        accessToken = raw;
+      }
+
+      if (accessToken || user || guilds) break;
     }
 
-    const accessToken =
-      session?.access_token ||
-      session?.discord_access_token ||
-      (typeof rawSession === "string" && rawSession.length > 20 ? rawSession : null);
-
-    let user = session?.user || null;
-    let guilds = Array.isArray(session?.guilds) ? session.guilds : null;
-
-    // Falls im Cookie ein Discord OAuth Access-Token liegt, User & Server frisch holen
     if (accessToken) {
       if (!user) {
         const userRes = await fetch("https://discord.com/api/v10/users/@me", {
@@ -49,20 +69,16 @@ export default async function handler(req, res) {
         });
         if (guildsRes.ok) {
           const allGuilds = await guildsRes.json();
-          // Nur Server anzeigen, auf denen der Nutzer Administrator (0x8) oder Server verwalten (0x20) hat
           guilds = allGuilds.filter((g) => {
             const perms = BigInt(g.permissions || "0");
-            const isOwner = Boolean(g.owner);
-            const isAdmin = (perms & 0x8n) === 0x8n;
-            const canManage = (perms & 0x20n) === 0x20n;
-            return isOwner || isAdmin || canManage;
+            return Boolean(g.owner) || (perms & 0x8n) === 0x8n || (perms & 0x20n) === 0x20n;
           });
         }
       }
     }
 
-    if (!user && !guilds) {
-      return res.status(401).json({ error: "Session ungültig oder abgelaufen" });
+    if (!user && !guilds && !accessToken) {
+      return res.status(401).json({ error: "Session ungültig" });
     }
 
     return res.status(200).json({
@@ -81,7 +97,7 @@ function parseCookies(cookieHeader) {
     if (idx === -1) return acc;
     const key = part.slice(0, idx).trim();
     const val = decodeURIComponent(part.slice(idx + 1).trim());
-    acc[key] = val;
+    if (key) acc[key] = val;
     return acc;
   }, {});
 }
