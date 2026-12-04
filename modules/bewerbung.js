@@ -1,4 +1,4 @@
-// Modul: Bewerbungssystem mit bis zu 15 Fragen, Status & Zielkanälen für Annehmen/Ablehnen
+// Modul: Bewerbungssystem mit bis zu 15 Fragen, Kategorie-Entfernung, Auto-Panel-Update & Auto-Status-Meldung
 const {
   EmbedBuilder,
   ActionRowBuilder,
@@ -32,12 +32,12 @@ const appKatCmd = new SlashCommandBuilder()
   )
   .addChannelOption(o =>
     o.setName('angenommen-kanal')
-      .setDescription('Kanal, in den angenommene Bewerbungen verschoben werden (leer = bleibt da)')
+      .setDescription('Kanal für angenommene Bewerbungen (leer = bleibt da)')
       .addChannelTypes(ChannelType.GuildText)
   )
   .addChannelOption(o =>
     o.setName('abgelehnt-kanal')
-      .setDescription('Kanal, in den abgelehnte Bewerbungen verschoben werden (leer = bleibt da)')
+      .setDescription('Kanal für abgelehnte Bewerbungen (leer = bleibt da)')
       .addChannelTypes(ChannelType.GuildText)
   )
   .addStringOption(o =>
@@ -61,8 +61,27 @@ const appKatCmd = new SlashCommandBuilder()
 const commands = [
   appKatCmd,
   new SlashCommandBuilder()
+    .setName('bewerbung-entfernen')
+    .setDescription('Einzelne Bewerbungskategorie löschen')
+    .addStringOption(o =>
+      o.setName('kategorie')
+        .setDescription('Name der zu löschenden Kategorie')
+        .setRequired(true)
+    )
+    .setDefaultMemberPermissions(admin),
+  new SlashCommandBuilder()
+    .setName('bewerbung-config')
+    .setDescription('Kanal für automatische Status-Nachrichten (Offen/Geschlossen) festlegen')
+    .addChannelOption(o =>
+      o.setName('status-kanal')
+        .setDescription('Kanal für automatische Meldungen bei Statusänderung')
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(true)
+    )
+    .setDefaultMemberPermissions(admin),
+  new SlashCommandBuilder()
     .setName('bewerbung-status')
-    .setDescription('Status einer Bewerbungskategorie ändern')
+    .setDescription('Status einer Bewerbungskategorie ändern (aktualisiert Panel & sendet Info)')
     .addStringOption(o => o.setName('kategorie').setDescription('Name der Kategorie').setRequired(true))
     .addStringOption(o =>
       o.setName('status')
@@ -75,7 +94,7 @@ const commands = [
     )
     .addStringOption(o =>
       o.setName('grund')
-        .setDescription('Optionale Nachricht für Nutzer bei geschlossener Kategorie')
+        .setDescription('Optionale Nachricht / Begründung zur Statusänderung')
     )
     .setDefaultMemberPermissions(admin),
   new SlashCommandBuilder()
@@ -99,6 +118,8 @@ const commands = [
 function getAppCfg(c) {
   c.applications ??= {
     categories: {},
+    statusChannelId: null,
+    panelMessage: null,
     panel: {
       title: '📋 Bewerbungen',
       description: 'Wähle unten den Bereich aus, für den du dich bewerben möchtest.',
@@ -110,6 +131,88 @@ function getAppCfg(c) {
     description: 'Wähle unten den Bereich aus, für den du dich bewerben möchtest.',
   };
   return c.applications;
+}
+
+function buildAppPanelPayload(c, app) {
+  const cats = Object.entries(app.categories || {});
+  const statusLines = cats.map(([, v]) => {
+    const isOpen = v.status !== 'closed';
+    return `${v.emoji || '📋'} **${v.name}:** ${isOpen ? '🟢 Offen' : '🔴 Geschlossen'}`;
+  });
+
+  const baseDesc = app.panel.description || 'Wähle unten den Bereich aus, für den du dich bewerben möchtest.';
+  const description = statusLines.length
+    ? `${baseDesc}\n\n### 📌 Aktueller Status\n${statusLines.join('\n')}`
+    : baseDesc;
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('app_select')
+    .setPlaceholder('Bewerbungsbereich auswählen …')
+    .addOptions(
+      cats.map(([k, v]) => {
+        const isOpen = v.status !== 'closed';
+        const opt = new StringSelectMenuOptionBuilder()
+          .setLabel(`${v.name} (${isOpen ? 'Offen' : 'Geschlossen'})`.slice(0, 100))
+          .setValue(k);
+        if (v.description) opt.setDescription(v.description.slice(0, 100));
+        if (v.emoji) opt.setEmoji(v.emoji);
+        return opt;
+      })
+    );
+
+  return {
+    embeds: [
+      new EmbedBuilder()
+        .setTitle(app.panel.title)
+        .setDescription(description)
+        .setColor(c.panel?.color || '#6861e0'),
+    ],
+    components: [new ActionRowBuilder().addComponents(menu)],
+  };
+}
+
+async function refreshAppPanel(guild, c, app) {
+  const pm = app.panelMessage;
+  if (!pm?.channelId || !pm?.messageId) return;
+  const ch = await guild.channels.fetch(pm.channelId).catch(() => null);
+  if (!ch?.messages) return;
+  const msg = await ch.messages.fetch(pm.messageId).catch(() => null);
+  if (!msg) return;
+
+  if (!Object.keys(app.categories || {}).length) {
+    await msg.edit({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle(app.panel.title)
+          .setDescription(app.panel.description || 'Aktuell sind keine Bewerbungskategorien verfügbar.')
+          .setColor(c.panel?.color || '#6861e0'),
+      ],
+      components: [],
+    }).catch(() => {});
+    return;
+  }
+
+  await msg.edit(buildAppPanelPayload(c, app)).catch(() => {});
+}
+
+async function announceStatusChange(guild, c, app, cat, newStatus, reason = '') {
+  const targetChannelId = app.statusChannelId || cat.channelId || c.logChannel;
+  if (!targetChannelId) return;
+  const ch = await guild.channels.fetch(targetChannelId).catch(() => null);
+  if (!ch) return;
+
+  const isOpen = newStatus === 'open';
+  const embed = new EmbedBuilder()
+    .setTitle(isOpen ? '🟢 Bewerbungsphase geöffnet' : '🔴 Bewerbungsphase geschlossen')
+    .setColor(isOpen ? 0x57f287 : 0xed4245)
+    .setDescription(
+      isOpen
+        ? `Die Bewerbungen für **${cat.emoji ? `${cat.emoji} ` : ''}${cat.name}** sind ab sofort **geöffnet**!`
+        : `Die Bewerbungen für **${cat.emoji ? `${cat.emoji} ` : ''}${cat.name}** sind ab sofort **geschlossen**.${reason ? `\n\n**Hinweis:** ${reason}` : ''}`
+    )
+    .setTimestamp();
+
+  await ch.send({ embeds: [embed] }).catch(() => {});
 }
 
 function parseQuestions(raw) {
@@ -379,10 +482,38 @@ async function handle(i, client) {
 
   if (!i.isChatInputCommand()) return false;
 
+  if (i.commandName === 'bewerbung-entfernen') {
+    const rawName = i.options.getString('kategorie').trim().toLowerCase();
+    const entry = Object.entries(app.categories).find(
+      ([k, v]) => k.toLowerCase() === rawName || v.name.toLowerCase() === rawName
+    );
+    if (!entry) {
+      await reply(i, '❌ Bewerbungskategorie nicht gefunden.');
+      return true;
+    }
+
+    const [catKey, cat] = entry;
+    delete app.categories[catKey];
+    save();
+    await refreshAppPanel(i.guild, c, app);
+
+    await reply(i, `🗑️ Bewerbungskategorie **${cat.name}** wurde entfernt und das Panel aktualisiert.`);
+    return true;
+  }
+
+  if (i.commandName === 'bewerbung-config') {
+    const ch = i.options.getChannel('status-kanal');
+    app.statusChannelId = ch.id;
+    save();
+    await reply(i, `✅ Automatische Status-Nachrichten gehen ab sofort in ${ch}.`);
+    return true;
+  }
+
   if (i.commandName === 'bewerbung-kategorie') {
     const name = i.options.getString('name');
     const key = name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').slice(0, 30);
     const old = app.categories[key] || {};
+    const prevStatus = old.status || 'open';
 
     const parsedQ = parseQuestions(i.options.getString('fragen'));
     const questions = parsedQ || old.questions || [
@@ -391,6 +522,12 @@ async function handle(i, client) {
       'Wie viel Zeit hast du pro Woche?',
     ];
 
+    const newStatus = i.options.getString('status') ?? prevStatus;
+    const closedText =
+      i.options.getString('geschlossen-text') ??
+      old.closedMessage ??
+      `Leider sind Bewerbungen für **${name}** aktuell geschlossen.`;
+
     app.categories[key] = {
       name,
       emoji: i.options.getString('emoji') ?? old.emoji ?? '📋',
@@ -398,14 +535,16 @@ async function handle(i, client) {
       channelId: i.options.getChannel('kanal')?.id ?? old.channelId ?? null,
       acceptedChannelId: i.options.getChannel('angenommen-kanal')?.id ?? old.acceptedChannelId ?? null,
       rejectedChannelId: i.options.getChannel('abgelehnt-kanal')?.id ?? old.rejectedChannelId ?? null,
-      status: i.options.getString('status') ?? old.status ?? 'open',
-      closedMessage:
-        i.options.getString('geschlossen-text') ??
-        old.closedMessage ??
-        `Leider sind Bewerbungen für **${name}** aktuell geschlossen.`,
+      status: newStatus,
+      closedMessage: closedText,
       questions,
     };
     save();
+
+    if (old.status && old.status !== newStatus) {
+      await announceStatusChange(i.guild, c, app, app.categories[key], newStatus, closedText);
+    }
+    await refreshAppPanel(i.guild, c, app);
 
     const savedCat = app.categories[key];
     await reply(
@@ -423,14 +562,22 @@ async function handle(i, client) {
       return true;
     }
     const [, cat] = entry;
-    cat.status = i.options.getString('status');
-    const reason = i.options.getString('grund');
-    if (reason) cat.closedMessage = reason;
+    const prevStatus = cat.status || 'open';
+    const nextStatus = i.options.getString('status');
+    const reason = i.options.getString('grund')?.trim() || '';
+
+    cat.status = nextStatus;
+    if (reason && nextStatus === 'closed') cat.closedMessage = reason;
     save();
+
+    if (prevStatus !== nextStatus) {
+      await announceStatusChange(i.guild, c, app, cat, nextStatus, reason || cat.closedMessage);
+    }
+    await refreshAppPanel(i.guild, c, app);
 
     await reply(
       i,
-      `✅ Status für **${cat.name}** ist jetzt **${cat.status === 'open' ? '🟢 Offen' : '🔴 Geschlossen'}**.`
+      `✅ Status für **${cat.name}** ist jetzt **${cat.status === 'open' ? '🟢 Offen' : '🔴 Geschlossen'}** – Panel wurde automatisch aktualisiert.`
     );
     return true;
   }
@@ -462,35 +609,13 @@ async function handle(i, client) {
 
     if (i.options.getString('titel')) app.panel.title = i.options.getString('titel');
     if (i.options.getString('beschreibung')) app.panel.description = i.options.getString('beschreibung').replace(/\\n/g, '\n');
-    save();
-
-    const menu = new StringSelectMenuBuilder()
-      .setCustomId('app_select')
-      .setPlaceholder('Bewerbungsbereich auswählen …')
-      .addOptions(
-        cats.map(([k, v]) => {
-          const isOpen = v.status !== 'closed';
-          const opt = new StringSelectMenuOptionBuilder()
-            .setLabel(`${v.name} (${isOpen ? 'Offen' : 'Geschlossen'})`.slice(0, 100))
-            .setValue(k);
-          if (v.description) opt.setDescription(v.description.slice(0, 100));
-          if (v.emoji) opt.setEmoji(v.emoji);
-          return opt;
-        })
-      );
 
     const ch = i.options.getChannel('kanal');
-    await ch.send({
-      embeds: [
-        new EmbedBuilder()
-          .setTitle(app.panel.title)
-          .setDescription(app.panel.description)
-          .setColor(c.panel?.color || '#6861e0'),
-      ],
-      components: [new ActionRowBuilder().addComponents(menu)],
-    });
+    const msg = await ch.send(buildAppPanelPayload(c, app));
+    app.panelMessage = { channelId: ch.id, messageId: msg.id };
+    save();
 
-    await reply(i, `✅ Bewerbungs-Panel in ${ch} gesendet.`);
+    await reply(i, `✅ Bewerbungs-Panel in ${ch} gesendet (wird bei Statusänderungen automatisch aktualisiert).`);
     return true;
   }
 
