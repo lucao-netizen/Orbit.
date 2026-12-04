@@ -35,6 +35,24 @@ const DEFAULT_CONFIG = {
   default_timeout_minutes: 10
 };
 
+function sanitizeIncoming(incoming = {}) {
+  const clean = {};
+  for (const [key, defaultVal] of Object.entries(DEFAULT_CONFIG)) {
+    if (!(key in incoming)) continue;
+    const val = incoming[key];
+
+    if (typeof defaultVal === "boolean") {
+      clean[key] = Boolean(val);
+    } else if (typeof defaultVal === "number") {
+      const num = Number(val);
+      clean[key] = Number.isFinite(num) ? Math.max(0, num) : defaultVal;
+    } else {
+      clean[key] = typeof val === "string" ? val.trim() : String(val ?? "");
+    }
+  }
+  return clean;
+}
+
 export default async function handler(req, res) {
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
@@ -50,76 +68,88 @@ export default async function handler(req, res) {
     Prefer: "return=representation"
   };
 
-  if (req.method === "GET") {
-    const guildId = req.query.guildId;
-    if (!guildId) {
-      return res.status(400).json({ error: "guildId fehlt" });
+  try {
+    if (req.method === "GET") {
+      const guildId = String(req.query.guildId || "").trim();
+      if (!/^\d{15,22}$/.test(guildId)) {
+        return res.status(400).json({ error: "Ungültige oder fehlende guildId" });
+      }
+
+      const url = `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=guild_id,config`;
+      const dbRes = await fetch(url, { headers });
+      if (!dbRes.ok) {
+        const errText = await dbRes.text();
+        console.error("Supabase GET error:", errText);
+        return res.status(500).json({ error: "Fehler beim Laden aus Supabase" });
+      }
+
+      const rows = await dbRes.json();
+      const row = rows[0] || {};
+      const savedConfig = typeof row.config === "object" && row.config !== null ? row.config : {};
+
+      return res.status(200).json({
+        config: { ...DEFAULT_CONFIG, ...sanitizeIncoming(savedConfig) }
+      });
     }
 
-    const url = `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=*`;
-    const dbRes = await fetch(url, { headers });
-    if (!dbRes.ok) {
-      return res.status(500).json({ error: "Fehler beim Laden aus Supabase" });
+    if (req.method === "POST") {
+      let body = {};
+      try {
+        body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+      } catch {
+        return res.status(400).json({ error: "Ungültiger JSON-Body" });
+      }
+
+      const guildId = String(body.guildId || "").trim();
+      if (!/^\d{15,22}$/.test(guildId)) {
+        return res.status(400).json({ error: "Ungültige oder fehlende guildId" });
+      }
+
+      const cleanIncoming = sanitizeIncoming(body);
+
+      const existingRes = await fetch(
+        `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=config`,
+        { headers }
+      );
+      const existingRows = existingRes.ok ? await existingRes.json() : [];
+      const existingConfig =
+        existingRows[0] && typeof existingRows[0].config === "object" && existingRows[0].config !== null
+          ? sanitizeIncoming(existingRows[0].config)
+          : {};
+
+      const mergedConfig = {
+        ...DEFAULT_CONFIG,
+        ...existingConfig,
+        ...cleanIncoming
+      };
+
+      const upsertUrl = `${supabaseUrl}/rest/v1/guild_configs?on_conflict=guild_id`;
+      const saveRes = await fetch(upsertUrl, {
+        method: "POST",
+        headers: {
+          ...headers,
+          Prefer: "resolution=merge-duplicates,return=representation"
+        },
+        body: JSON.stringify([
+          {
+            guild_id: guildId,
+            config: mergedConfig
+          }
+        ])
+      });
+
+      if (!saveRes.ok) {
+        const errText = await saveRes.text();
+        console.error("Supabase save error:", errText);
+        return res.status(500).json({ error: "Fehler beim Speichern in Supabase" });
+      }
+
+      return res.status(200).json({ ok: true, config: mergedConfig });
     }
 
-    const rows = await dbRes.json();
-    const row = rows[0] || {};
-    const savedConfig = typeof row.config === "object" && row.config !== null ? row.config : {};
-
-    return res.status(200).json({
-      config: { ...DEFAULT_CONFIG, ...savedConfig }
-    });
+    return res.status(405).json({ error: "Method not allowed" });
+  } catch (err) {
+    console.error("api/config unexpected error:", err);
+    return res.status(500).json({ error: "Interner Serverfehler" });
   }
-
-  if (req.method === "POST") {
-    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-    const { guildId, ...incoming } = body;
-
-    if (!guildId) {
-      return res.status(400).json({ error: "guildId fehlt" });
-    }
-
-    // Bestehende Config laden, damit nichts versehentlich gelöscht wird
-    const existingRes = await fetch(
-      `${supabaseUrl}/rest/v1/guild_configs?guild_id=eq.${encodeURIComponent(guildId)}&select=config`,
-      { headers }
-    );
-    const existingRows = existingRes.ok ? await existingRes.json() : [];
-    const existingConfig =
-      existingRows[0] && typeof existingRows[0].config === "object"
-        ? existingRows[0].config
-        : {};
-
-    const mergedConfig = {
-      ...DEFAULT_CONFIG,
-      ...existingConfig,
-      ...incoming
-    };
-
-    const upsertUrl = `${supabaseUrl}/rest/v1/guild_configs?on_conflict=guild_id`;
-    const saveRes = await fetch(upsertUrl, {
-      method: "POST",
-      headers: {
-        ...headers,
-        Prefer: "resolution=merge-duplicates,return=representation"
-      },
-      body: JSON.stringify([
-        {
-          guild_id: String(guildId),
-          config: mergedConfig,
-          updated_at: new Date().toISOString()
-        }
-      ])
-    });
-
-    if (!saveRes.ok) {
-      const errText = await saveRes.text();
-      console.error("Supabase save error:", errText);
-      return res.status(500).json({ error: "Fehler beim Speichern in Supabase" });
-    }
-
-    return res.status(200).json({ ok: true, config: mergedConfig });
-  }
-
-  return res.status(405).json({ error: "Method not allowed" });
 }
