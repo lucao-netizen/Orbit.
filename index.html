@@ -323,6 +323,13 @@
       font-size: 0.8rem;
     }
 
+    /* Auswahl + freies Schreiben kombiniert */
+    .picker-combo {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     input[type="text"],
     input[type="number"],
     select,
@@ -471,7 +478,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Server-Dashboard</h2>
-          <p>Wähle ein Modul aus, um dessen Einstellungen zu öffnen und für deinen Server zu speichern.</p>
+          <p>Wähle ein Modul aus, wähle Kanäle oder Rollen direkt aus oder schreibe sie frei ein.</p>
         </div>
 
         <div class="dashboard-shell">
@@ -520,6 +527,9 @@
             </button>
           </div>
 
+          <!-- Gemeinsame Vorschlagsliste für freies Schreiben -->
+          <datalist id="discordOptionsList"></datalist>
+
           <form id="configForm">
             <!-- 1. Sicherheit & Honeypot -->
             <div id="panel-security" class="module-panel active">
@@ -530,9 +540,20 @@
 
               <div class="form-grid">
                 <div class="field">
-                  <label for="honeypot_channel_id">Honeypot Kanal-ID</label>
-                  <input type="text" id="honeypot_channel_id" name="honeypot_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal-ID für den Köder-Kanal, den nur Bots oder unachtsame Accounts betreten.</small>
+                  <label for="honeypot_channel_id">Honeypot-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="honeypot_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="honeypot_channel_id"
+                      name="honeypot_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Direkt aus der Liste wählen oder frei einen Kanalnamen / eine ID eingeben.</small>
                 </div>
 
                 <div class="field">
@@ -597,21 +618,54 @@
 
               <div class="form-grid">
                 <div class="field">
-                  <label for="ticket_category_id">Ticket-Kategorie-ID</label>
-                  <input type="text" id="ticket_category_id" name="ticket_category_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kategorie, in der Orbit neue Ticket-Kanäle anlegt.</small>
+                  <label for="ticket_category_id">Ticket-Kategorie</label>
+                  <div class="picker-combo">
+                    <select data-select-for="ticket_category_id" data-kind="category">
+                      <option value="">Kategorie aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="ticket_category_id"
+                      name="ticket_category_id"
+                      list="discordOptionsList"
+                      placeholder="Kategorie wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kategorie wählen oder frei einen Namen / eine ID eintragen.</small>
                 </div>
 
                 <div class="field">
-                  <label for="ticket_support_role_id">Support-Rollen-ID</label>
-                  <input type="text" id="ticket_support_role_id" name="ticket_support_role_id" placeholder="z.B. 123456789012345678" />
-                  <small>Rolle, die Zugriff auf neue Tickets erhält und benachrichtigt wird.</small>
+                  <label for="ticket_support_role_id">Support-Rolle</label>
+                  <div class="picker-combo">
+                    <select data-select-for="ticket_support_role_id" data-kind="role">
+                      <option value="">Rolle aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="ticket_support_role_id"
+                      name="ticket_support_role_id"
+                      list="discordOptionsList"
+                      placeholder="Rolle wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Rolle wählen oder frei einen Namen / eine ID eintragen.</small>
                 </div>
 
                 <div class="field">
-                  <label for="ticket_log_channel_id">Log-/Transcript-Kanal-ID</label>
-                  <input type="text" id="ticket_log_channel_id" name="ticket_log_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal für geschlossene Tickets, Übersichten oder Verläufe.</small>
+                  <label for="ticket_log_channel_id">Log-/Transcript-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="ticket_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="ticket_log_channel_id"
+                      name="ticket_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kanal für geschlossene Tickets oder Transcripts wählen oder frei schreiben.</small>
                 </div>
 
                 <div class="field">
@@ -644,21 +698,54 @@
 
               <div class="form-grid">
                 <div class="field">
-                  <label for="verify_channel_id">Verifizierungs-Kanal-ID</label>
-                  <input type="text" id="verify_channel_id" name="verify_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal, in dem das Verifizierungs-Panel oder der Startpunkt liegt.</small>
+                  <label for="verify_channel_id">Verifizierungs-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="verify_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="verify_channel_id"
+                      name="verify_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kanal wählen oder frei einen Namen / eine ID eintragen.</small>
                 </div>
 
                 <div class="field">
-                  <label for="verify_role_id">Verifiziert-Rolle-ID</label>
-                  <input type="text" id="verify_role_id" name="verify_role_id" placeholder="z.B. 123456789012345678" />
-                  <small>Rolle, die Mitglieder nach bestandener Verifizierung erhalten.</small>
+                  <label for="verify_role_id">Verifiziert-Rolle</label>
+                  <div class="picker-combo">
+                    <select data-select-for="verify_role_id" data-kind="role">
+                      <option value="">Rolle aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="verify_role_id"
+                      name="verify_role_id"
+                      list="discordOptionsList"
+                      placeholder="Rolle wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Rolle wählen oder frei einen Namen / eine ID eintragen.</small>
                 </div>
 
                 <div class="field">
-                  <label for="verify_log_channel_id">Log-Kanal-ID</label>
-                  <input type="text" id="verify_log_channel_id" name="verify_log_channel_id" placeholder="Optionaler Kanal für Verifizierungs-Logs" />
-                  <small>Optionaler Kanal zum Protokollieren von Verifizierungen.</small>
+                  <label for="verify_log_channel_id">Log-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="verify_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="verify_log_channel_id"
+                      name="verify_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Optionalen Log-Kanal wählen oder frei schreiben.</small>
                 </div>
               </div>
 
@@ -685,15 +772,37 @@
 
               <div class="form-grid">
                 <div class="field">
-                  <label for="review_channel_id">Bewertungs-Kanal-ID</label>
-                  <input type="text" id="review_channel_id" name="review_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal, in dem abgegebene Bewertungen veröffentlicht werden.</small>
+                  <label for="review_channel_id">Bewertungs-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="review_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="review_channel_id"
+                      name="review_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Bewertungs-Kanal wählen oder frei einen Namen / eine ID schreiben.</small>
                 </div>
 
                 <div class="field">
-                  <label for="review_log_channel_id">Log-Kanal-ID</label>
-                  <input type="text" id="review_log_channel_id" name="review_log_channel_id" placeholder="Optionaler Log-Kanal" />
-                  <small>Optionaler Kanal für interne Übersicht oder Moderation.</small>
+                  <label for="review_log_channel_id">Log-Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="review_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="review_log_channel_id"
+                      name="review_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Optionalen Log-Kanal wählen oder frei schreiben.</small>
                 </div>
 
                 <div class="field">
@@ -719,21 +828,54 @@
 
               <div class="form-grid">
                 <div class="field">
-                  <label for="mod_log_channel_id">Mod-Log Kanal-ID</label>
-                  <input type="text" id="mod_log_channel_id" name="mod_log_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal für Moderationsaktionen wie Timeouts, Kicks oder Banns.</small>
+                  <label for="mod_log_channel_id">Mod-Log Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="mod_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="mod_log_channel_id"
+                      name="mod_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kanal für Moderationsaktionen wählen oder frei schreiben.</small>
                 </div>
 
                 <div class="field">
-                  <label for="message_log_channel_id">Nachrichten-Log Kanal-ID</label>
-                  <input type="text" id="message_log_channel_id" name="message_log_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal für bearbeitete oder gelöschte Nachrichten.</small>
+                  <label for="message_log_channel_id">Nachrichten-Log Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="message_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="message_log_channel_id"
+                      name="message_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kanal für bearbeitete oder gelöschte Nachrichten wählen oder frei schreiben.</small>
                 </div>
 
                 <div class="field">
-                  <label for="member_log_channel_id">Mitglieder-Log Kanal-ID</label>
-                  <input type="text" id="member_log_channel_id" name="member_log_channel_id" placeholder="z.B. 123456789012345678" />
-                  <small>Kanal für Beitritte, Verlassen des Servers oder Rollenänderungen.</small>
+                  <label for="member_log_channel_id">Mitglieder-Log Kanal</label>
+                  <div class="picker-combo">
+                    <select data-select-for="member_log_channel_id" data-kind="channel">
+                      <option value="">Kanal aus Liste wählen...</option>
+                    </select>
+                    <input
+                      type="text"
+                      id="member_log_channel_id"
+                      name="member_log_channel_id"
+                      list="discordOptionsList"
+                      placeholder="Kanal wählen oder Namen / ID schreiben..."
+                    />
+                  </div>
+                  <small>Kanal für Beitritte, Verlassen oder Rollenänderungen wählen oder frei schreiben.</small>
                 </div>
 
                 <div class="field">
@@ -781,6 +923,73 @@
       });
     });
 
+    // Dropdown und freies Textfeld synchronisieren
+    document.querySelectorAll("select[data-select-for]").forEach((sel) => {
+      const targetId = sel.dataset.selectFor;
+      const inputEl = document.getElementById(targetId);
+      if (!inputEl) return;
+
+      sel.addEventListener("change", () => {
+        if (sel.value) {
+          inputEl.value = sel.value;
+        }
+      });
+
+      inputEl.addEventListener("input", () => {
+        const match = Array.from(sel.options).some((opt) => opt.value === inputEl.value.trim());
+        sel.value = match ? inputEl.value.trim() : "";
+      });
+    });
+
+    function populatePickerOptions(meta = {}) {
+      const channels = Array.isArray(meta.channels) ? meta.channels : [];
+      const categories = Array.isArray(meta.categories) ? meta.categories : [];
+      const roles = Array.isArray(meta.roles) ? meta.roles : [];
+
+      const datalist = document.getElementById("discordOptionsList");
+      datalist.innerHTML = "";
+
+      [...channels, ...categories, ...roles].forEach((item) => {
+        if (!item?.id) return;
+        const opt = document.createElement("option");
+        opt.value = item.id;
+        opt.label = item.name ? `${item.name} (${item.id})` : item.id;
+        datalist.appendChild(opt);
+      });
+
+      document.querySelectorAll("select[data-select-for]").forEach((sel) => {
+        const kind = sel.dataset.kind;
+        const targetId = sel.dataset.selectFor;
+        const inputEl = document.getElementById(targetId);
+        const currentVal = inputEl ? inputEl.value.trim() : "";
+
+        let list = channels;
+        let placeholder = "Kanal aus Liste wählen...";
+        if (kind === "category") {
+          list = categories.length ? categories : channels;
+          placeholder = "Kategorie aus Liste wählen...";
+        } else if (kind === "role") {
+          list = roles;
+          placeholder = "Rolle aus Liste wählen...";
+        }
+
+        sel.innerHTML = `<option value="">${placeholder}</option>`;
+        list.forEach((item) => {
+          if (!item?.id) return;
+          const option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name ? `#${item.name}` : item.id;
+          if (kind === "role" && item.name) option.textContent = `@${item.name}`;
+          if (kind === "category" && item.name) option.textContent = `📁 ${item.name}`;
+          sel.appendChild(option);
+        });
+
+        if (currentVal && Array.from(sel.options).some((o) => o.value === currentVal)) {
+          sel.value = currentVal;
+        }
+      });
+    }
+
     // Daten aus Formular sammeln
     function collectFormData() {
       const form = document.getElementById("configForm");
@@ -802,7 +1011,7 @@
       return data;
     }
 
-    // Daten in Formular schreiben
+    // Daten in Formular schreiben und Dropdowns angleichen
     function applyConfigData(cfg = {}) {
       const form = document.getElementById("configForm");
       form.querySelectorAll("input, select, textarea").forEach((el) => {
@@ -813,12 +1022,33 @@
           el.value = cfg[el.name] ?? "";
         }
       });
+
+      document.querySelectorAll("select[data-select-for]").forEach((sel) => {
+        const inputEl = document.getElementById(sel.dataset.selectFor);
+        if (!inputEl) return;
+        const val = inputEl.value.trim();
+        sel.value = Array.from(sel.options).some((o) => o.value === val) ? val : "";
+      });
     }
 
-    // Beispiel-Hook für deine API-Routen (/api/guilds, /api/config)
     const statusMsg = document.getElementById("statusMsg");
     const guildSelect = document.getElementById("guildSelect");
     const userBadge = document.getElementById("userBadge");
+
+    async function loadGuildMeta(guildId) {
+      if (!guildId) return;
+      try {
+        const res = await fetch(`/api/guild-meta?guildId=${encodeURIComponent(guildId)}`, {
+          credentials: "include"
+        });
+        if (!res.ok) return;
+        const meta = await res.json();
+        populatePickerOptions(meta);
+        applyConfigData(collectFormData());
+      } catch (err) {
+        // Falls /api/guild-meta noch nicht existiert, bleibt freies Schreiben voll nutzbar
+      }
+    }
 
     async function loadSessionAndGuilds() {
       try {
@@ -839,6 +1069,7 @@
             guildSelect.appendChild(opt);
           });
           await loadGuildConfig(guildSelect.value);
+          await loadGuildMeta(guildSelect.value);
         }
       } catch (err) {
         console.error(err);
@@ -859,8 +1090,9 @@
       }
     }
 
-    guildSelect.addEventListener("change", (e) => {
-      loadGuildConfig(e.target.value);
+    guildSelect.addEventListener("change", async (e) => {
+      await loadGuildConfig(e.target.value);
+      await loadGuildMeta(e.target.value);
     });
 
     document.getElementById("refreshBtn").addEventListener("click", () => {
