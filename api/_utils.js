@@ -1,4 +1,4 @@
-// api/_utils.js – gemeinsame Helfer (Unterstrich = wird von Vercel nicht als Route veröffentlicht)
+// api/_utils.js – gemeinsame Helfer
 const crypto = require('crypto');
 
 function secret() {
@@ -6,6 +6,7 @@ function secret() {
   if (!s) throw new Error('SESSION_SECRET (oder CLIENT_SECRET) fehlt in Vercel');
   return s;
 }
+
 const sign = (data) => crypto.createHmac('sha256', secret()).update(data).digest('base64url');
 
 function signSession(payload) {
@@ -24,7 +25,9 @@ function verifySession(token) {
     const p = JSON.parse(Buffer.from(data, 'base64url').toString());
     if (!p.exp || p.exp < Date.now()) return null;
     return p;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function parseCookies(req) {
@@ -32,19 +35,22 @@ function parseCookies(req) {
   (req.headers.cookie || '').split(';').forEach((part) => {
     const i = part.indexOf('=');
     if (i < 0) return;
-    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch {}
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch {}
   });
   return out;
 }
 
 const getSession = (req) => verifySession(parseCookies(req).orbit_session);
 
-// Discord-Rechte: ADMINISTRATOR (0x8) oder MANAGE_GUILD (0x20)
 function canManageGuild(permissions) {
   try {
     const p = BigInt(permissions);
     return (p & 0x8n) !== 0n || (p & 0x20n) !== 0n;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 function getBaseUrl(req) {
@@ -54,13 +60,20 @@ function getBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
-// Prüft: eingeloggt + darf diese guildId verwalten. Sendet bei Fehler selbst die Antwort.
 function requireGuildAccess(req, res, guildId) {
   const session = getSession(req);
-  if (!session) { res.status(401).json({ error: 'Nicht eingeloggt' }); return null; }
-  if (!/^\d{15,22}$/.test(String(guildId || ''))) { res.status(400).json({ error: 'Ungültige oder fehlende guildId' }); return null; }
-  if (!Array.isArray(session.guilds) || !session.guilds.some((g) => g.id === String(guildId))) {
-    res.status(403).json({ error: 'Keine Berechtigung für diesen Server' }); return null;
+  if (!session) {
+    res.status(401).json({ error: 'Nicht eingeloggt' });
+    return null;
+  }
+  const id = String(guildId || '').trim();
+  if (!/^\d{15,22}$/.test(id)) {
+    res.status(400).json({ error: 'Ungültige oder fehlende guildId' });
+    return null;
+  }
+  if (!Array.isArray(session.guilds) || !session.guilds.some((g) => String(g.id) === id)) {
+    res.status(403).json({ error: 'Keine Berechtigung für diesen Server' });
+    return null;
   }
   return session;
 }
@@ -70,6 +83,13 @@ const botFetch = (path) =>
   fetch(`https://discord.com/api/v10${path}`, { headers: { Authorization: `Bot ${botToken()}` } });
 
 module.exports = {
-  signSession, verifySession, parseCookies, getSession,
-  canManageGuild, getBaseUrl, requireGuildAccess, botToken, botFetch,
+  signSession,
+  verifySession,
+  parseCookies,
+  getSession,
+  canManageGuild,
+  getBaseUrl,
+  requireGuildAccess,
+  botToken,
+  botFetch,
 };
