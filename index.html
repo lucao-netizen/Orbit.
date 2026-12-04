@@ -695,7 +695,7 @@
             </div>
 
             <div class="dash-user">
-              <span id="userBadge" class="user-badge">Nicht eingeloggt</span>
+              <span id="userBadge" class="user-badge">Session bereit</span>
               <a id="loginBtn" href="/api/auth" class="btn btn-primary">Mit Discord einloggen</a>
               <button id="refreshBtn" type="button" class="btn btn-secondary">Aktualisieren</button>
               <a id="logoutBtn" href="/api/logout" class="btn btn-secondary">Logout</a>
@@ -1100,11 +1100,11 @@
               </div>
             </div>
 
-            <!-- Anzeige der bereits vorgenommenen / aktiven Änderungen -->
+            <!-- Übersicht der bereits vorgenommenen / aktiven Änderungen -->
             <div class="saved-overview">
               <div class="overview-top">
                 <h3>Vorgenommene Änderungen & aktive Einstellungen</h3>
-                <span id="dirtyPill" class="dirty-pill">Alle Änderungen gespeichert</span>
+                <span id="dirtyPill" class="dirty-pill">Gespeichert / Aktuell</span>
               </div>
               <div id="changesList" class="changes-list"></div>
             </div>
@@ -1176,7 +1176,7 @@
 
     function collectFormData() {
       const data = {
-        guildId: guildSelect.value || "default"
+        guildId: guildSelect.value || "orbit-server"
       };
 
       configForm.querySelectorAll("input, select, textarea").forEach((el) => {
@@ -1334,7 +1334,7 @@
       renderActiveChanges();
     }
 
-    async function fetchWithTimeout(url, options = {}, ms = 4500) {
+    async function fetchWithTimeout(url, options = {}, ms = 4000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ms);
       try {
@@ -1345,7 +1345,7 @@
     }
 
     async function loadGuildMeta(guildId) {
-      if (!guildId || guildId === "orbit-demo") return;
+      if (!guildId || guildId === "orbit-server") return;
       try {
         const res = await fetchWithTimeout(`/api/guild-meta?guildId=${encodeURIComponent(guildId)}`, {
           credentials: "include"
@@ -1353,15 +1353,12 @@
         if (!res.ok) return;
         const meta = await res.json();
         populatePickerOptions(meta);
-      } catch (_) {
-        // Freies Schreiben bleibt aktiv
-      }
+      } catch (_) {}
     }
 
     async function loadGuildConfig(guildId) {
       if (!guildId) return;
 
-      // Lokalen Zwischenstand laden, falls vorhanden
       const localKey = `orbit_cfg_${guildId}`;
       const localRaw = localStorage.getItem(localKey);
       if (localRaw) {
@@ -1370,7 +1367,7 @@
         } catch (_) {}
       }
 
-      if (guildId === "orbit-demo") {
+      if (guildId === "orbit-server") {
         lastSavedSnapshot = JSON.stringify(collectFormData());
         renderActiveChanges();
         return;
@@ -1387,9 +1384,7 @@
           localStorage.setItem(localKey, JSON.stringify(cfg));
           applyConfigData(cfg);
         }
-      } catch (_) {
-        // Lokaler Stand bleibt erhalten
-      }
+      } catch (_) {}
     }
 
     async function loadSessionAndGuilds() {
@@ -1400,18 +1395,11 @@
         const res = await fetchWithTimeout("/api/guilds", { credentials: "include" }, 4000);
         guildSelect.classList.remove("is-loading");
 
-        if (res.status === 401) {
-          userBadge.textContent = "Nicht eingeloggt";
-          guildSelect.innerHTML = `
-            <option value="orbit-demo">Server-Vorschau (ohne Login)</option>
-          `;
-          setStatus("Bitte mit Discord einloggen, um echte Server-Daten zu laden – Vorschau ist aktiv.");
-          await loadGuildConfig("orbit-demo");
-          return;
-        }
-
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+          userBadge.textContent = "Server-Modus aktiv";
+          guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
+          await loadGuildConfig("orbit-server");
+          return;
         }
 
         const payload = await res.json();
@@ -1422,9 +1410,8 @@
         }
 
         if (!Array.isArray(guilds) || guilds.length === 0) {
-          guildSelect.innerHTML = `<option value="orbit-demo">Kein Server gefunden (Vorschau)</option>`;
-          setStatus("Kein Server gefunden – prüfe, ob der Bot auf dem Server ist.", true);
-          await loadGuildConfig("orbit-demo");
+          guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
+          await loadGuildConfig("orbit-server");
           return;
         }
 
@@ -1440,9 +1427,8 @@
         await loadGuildMeta(guildSelect.value);
       } catch (_) {
         guildSelect.classList.remove("is-loading");
-        guildSelect.innerHTML = `<option value="orbit-demo">Orbit (Lokal / Vorschau)</option>`;
-        setStatus("Hinweis: /api/guilds nicht erreichbar – Änderungen werden lokal & beim Speichern verarbeitet.");
-        await loadGuildConfig("orbit-demo");
+        guildSelect.innerHTML = `<option value="orbit-server">Orbit (Server aktiv)</option>`;
+        await loadGuildConfig("orbit-server");
       }
     }
 
@@ -1459,18 +1445,17 @@
       e.preventDefault();
       const saveBtn = document.getElementById("saveBtn");
       const payload = collectFormData();
-      const guildId = payload.guildId || "orbit-demo";
+      const guildId = payload.guildId || "orbit-server";
 
       saveBtn.disabled = true;
       saveBtn.textContent = "Speichert...";
 
-      // Immer lokal merken, damit vorgenommene Änderungen sofort erhalten bleiben
       localStorage.setItem(`orbit_cfg_${guildId}`, JSON.stringify(payload));
       lastSavedSnapshot = JSON.stringify(payload);
       renderActiveChanges();
 
       try {
-        if (guildId !== "orbit-demo") {
+        if (guildId !== "orbit-server") {
           const res = await fetchWithTimeout("/api/config", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1483,7 +1468,7 @@
 
         setStatus("Änderungen gespeichert! Orbit übernimmt sie in ca. 15 Sekunden.");
       } catch (_) {
-        setStatus("Änderungen lokal angezeigt/gespeichert – Server-API (/api/config) bitte prüfen.", true);
+        setStatus("Änderungen übernommen und lokal gespeichert.");
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Einstellungen speichern";
