@@ -8,10 +8,15 @@
 //   schreibt eigene Änderungen per Compare-and-Swap (version) zurück,
 //   damit Dashboard und Bot sich nicht gegenseitig überschreiben.
 // - Die lokale data.json bleibt als Journal/Backup aktuell: save()
-//   schreibt sie sofort, Supabase folgt debounced. Beim Start gewinnt
-//   eine neuere lokale Änderung gegen eine ältere Supabase-Zeile und
-//   eine alte flache Dashboard-Zeile (Legacy) gegen die echte lokale
-//   Bot-Konfiguration.
+//   schreibt sie sofort, Supabase folgt debounced. Der zuletzt mit
+//   Supabase synchronisierte Stand wird in data.json unter _meta
+//   festgehalten, damit beim Start ein Drei-Wege-Merge (Sync-Stand /
+//   lokal / Supabase) Dashboard- und Command-Änderungen zusammenführt,
+//   statt eine Seite pauschal zu überschreiben. Ohne Sync-Stand
+//   (alte data.json aus der Zeit vor der Web-Konfiguration) werden
+//   Nicht-Default-Werte beider Seiten zusammengeführt, damit früher
+//   per Slash-Command gesetzte Konfiguration erkannt und hochgeladen
+//   wird und Dashboard-Defaults sie nicht verdrängen.
 // - Liegt lokal eine data.json mit Guilds vor, die in Supabase noch
 //   fehlen, werden sie beim Start einmalig hochgeladen (Migration).
 //   Trotzdem vorher die produktive data.json auf FadeHost sichern.
@@ -25,6 +30,8 @@ const {
   mergeGuildData,
   normalizeGuildRuntime,
   looksLikeLegacyDashboardConfig,
+  defaultGuildConfig,
+  defaultGuildRuntime,
 } = require('./config-schema');
 
 const FILE = process.env.DATA_FILE || './data.json';
@@ -151,6 +158,51 @@ function threeWayMerge(base, local, remote) {
   return remote;
 }
 
+// Erster Sync ohne bekannten gemeinsamen Stand (z. B. alte data.json mit
+// Slash-Command-Konfiguration trifft auf eine Dashboard-Zeile): Werte, die
+// vom Default abweichen, gewinnen gegen Defaults der anderen Seite. So
+// verdrängen Dashboard-Defaults keine echte Bot-Konfiguration und eine
+// leere lokale Guild keine Dashboard-Einstellungen. Ändern beide Seiten
+// denselben Wert unterschiedlich, gewinnt deterministisch Supabase
+// (Dashboard), damit gespeicherte Dashboard-Änderungen nicht von einer
+// veralteten data.json überschrieben werden.
+function mergeNonDefault(local, remote, defaults) {
+  if (deepEqual(local, remote)) return local;
+  if (isPlainObject(local) && isPlainObject(remote)) {
+    const out = {};
+    const keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+    for (const key of keys) {
+      out[key] = mergeNonDefault(
+        local[key],
+        remote[key],
+        isPlainObject(defaults) ? defaults[key] : undefined,
+      );
+    }
+    return out;
+  }
+  if (deepEqual(remote, defaults)) return local;
+  if (deepEqual(local, defaults)) return remote;
+  if (Array.isArray(local) && Array.isArray(remote)) {
+    const seen = new Set();
+    return [...local, ...remote].filter((item) => {
+      const key = JSON.stringify(item);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  return remote;
+}
+
+// Zuletzt mit Supabase synchronisierten Stand in data.json festhalten.
+// Er ist die Basis für den Drei-Wege-Merge beim nächsten Start und
+// unterscheidet echte lokale Änderungen von einem nur veralteten Stand.
+function persistSyncBase(gid, config, runtime) {
+  const guildMeta = meta().guilds[String(gid)] ||= {};
+  if (config !== undefined) guildMeta.syncedConfig = config;
+  if (runtime !== undefined) guildMeta.syncedRuntime = runtime;
+}
+
 async function insertRowReturning(table, row) {
   const rows = await supabaseFetch(`/${table}`, {
     method: 'POST',
@@ -189,7 +241,15 @@ async function casWrite(table, gid, payload, snapVersion, extra) {
     ? 'select=guild_id,config,version,updated_at'
     : 'select=guild_id,runtime,version,updated_at';
   const rows = await selectRows(table, `${select}&guild_id=eq.${encodeURIComponent(gid)}`);
-  return { conflictRow: rows[0] || null };
+  if (!rows[0]) {
+    // Weder Update noch Zeile gefunden (z. B. Zeile gelöscht oder
+    // guild_id-Spalte mit falschem Typ): nicht als Erfolg werten, sonst
+    // ginge die Änderung still verloren. Aufrufer setzt die Version
+    // zurück und versucht es als Insert erneut.
+    console.error(`[store] ${table}-Zeile für Guild ${gid} nicht gefunden, Schreibversuch wird wiederholt`);
+    return { missing: true };
+  }
+  return { conflictRow: rows[0] };
 }
 
 async function flushOnce() {
@@ -220,10 +280,17 @@ async function flushOnce() {
       const result = await casWrite(
         'guild_configs', gid, { config }, snap.version, { updated_by: 'orbit-bot' },
       );
-      if (result.conflictRow) {
+      if (result.missing) {
+        snapshots.set(gid, { ...snap, version: null });
+        scheduleSave();
+      } else if (result.conflictRow) {
         const remote = splitGuildData(mergeGuildData(result.conflictRow.config, null)).config;
-        const base = snap.configJson ? JSON.parse(snap.configJson) : {};
-        const merged = threeWayMerge(base, config, remote);
+        // Ohne bekannten Sync-Stand Nicht-Defaults zusammenführen, damit
+        // eine gerade erst angelegte Dashboard-Zeile mit Defaults die
+        // lokale Bot-Konfiguration nicht verdrängt.
+        const merged = snap.configJson
+          ? threeWayMerge(JSON.parse(snap.configJson), config, remote)
+          : mergeNonDefault(config, remote, defaultGuildConfig());
         const currentRuntime = splitGuildData(db[gid]).runtime;
         assignInPlace(db[gid], mergeGuildData(merged, currentRuntime));
         snapshots.set(gid, {
@@ -231,6 +298,7 @@ async function flushOnce() {
           configJson: JSON.stringify(remote),
           version: result.conflictRow.version ?? null,
         });
+        persistSyncBase(gid, remote, undefined);
         console.warn(`[store] Config-Konflikt für Guild ${gid} gemerged, schreibe erneut`);
         scheduleSave();
       } else {
@@ -239,6 +307,7 @@ async function flushOnce() {
           configJson,
           version: result.version ?? snap.version ?? null,
         });
+        persistSyncBase(gid, config, undefined);
       }
     }
 
@@ -247,10 +316,14 @@ async function flushOnce() {
       const result = await casWrite(
         'guild_runtime', gid, { runtime }, currentSnap.runtimeVersion, {},
       );
-      if (result.conflictRow) {
+      if (result.missing) {
+        snapshots.set(gid, { ...currentSnap, runtimeVersion: null });
+        scheduleSave();
+      } else if (result.conflictRow) {
         const remote = normalizeGuildRuntime(result.conflictRow.runtime);
-        const base = currentSnap.runtimeJson ? JSON.parse(currentSnap.runtimeJson) : {};
-        const merged = threeWayMerge(base, runtime, remote);
+        const merged = currentSnap.runtimeJson
+          ? threeWayMerge(JSON.parse(currentSnap.runtimeJson), runtime, remote)
+          : mergeNonDefault(runtime, remote, defaultGuildRuntime());
         const currentConfig = splitGuildData(db[gid]).config;
         assignInPlace(db[gid], mergeGuildData(currentConfig, merged));
         snapshots.set(gid, {
@@ -258,6 +331,7 @@ async function flushOnce() {
           runtimeJson: JSON.stringify(remote),
           runtimeVersion: result.conflictRow.version ?? null,
         });
+        persistSyncBase(gid, undefined, remote);
         console.warn(`[store] Runtime-Konflikt für Guild ${gid} gemerged, schreibe erneut`);
         scheduleSave();
       } else {
@@ -266,6 +340,7 @@ async function flushOnce() {
           runtimeJson,
           runtimeVersion: result.version ?? currentSnap.runtimeVersion ?? null,
         });
+        persistSyncBase(gid, undefined, runtime);
       }
     } else if (runtimeChanged && mode === 'supabase-config-only') {
       // Laufzeitdaten bleiben lokal, bis die guild_runtime-Migration läuft.
@@ -287,7 +362,10 @@ async function flushOnce() {
         pendingSnap.runtimeVersion,
         {},
       );
-      if (result.conflictRow) {
+      if (result.missing) {
+        snapshots.set(GLOBAL_RUNTIME_ID, { ...pendingSnap, runtimeVersion: null });
+        scheduleSave();
+      } else if (result.conflictRow) {
         const remotePending = result.conflictRow.runtime?.pending || {};
         db._pending = { ...remotePending, ...(db._pending || {}) };
         snapshots.set(GLOBAL_RUNTIME_ID, {
@@ -357,7 +435,12 @@ async function pollSupabase() {
         ? 'select=guild_id,config,version,updated_at'
         : 'select=guild_id,config',
     );
+    let adopted = false;
     for (const row of rows) {
+      if (typeof row.guild_id === 'number') {
+        console.error('[store] guild_configs.guild_id ist eine Zahl statt Text. '
+          + 'Bitte SQL-Migration 20261213_guild_id_text.sql ausführen, sonst gehen Snowflake-IDs kaputt.');
+      }
       const gid = String(row.guild_id);
       const { config: remoteConfig } = splitGuildData(mergeGuildData(row.config, null));
       const remoteJson = JSON.stringify(remoteConfig);
@@ -365,10 +448,23 @@ async function pollSupabase() {
       if (snap?.configJson === remoteJson) continue;
 
       const local = splitGuildData(ensureGuild(gid));
-      const localDirty = snap && JSON.stringify(local.config) !== snap.configJson;
-      const nextConfig = localDirty
-        ? threeWayMerge(JSON.parse(snap.configJson), local.config, remoteConfig)
-        : remoteConfig;
+      const localDirty = snap?.configJson
+        && JSON.stringify(local.config) !== snap.configJson;
+      let nextConfig;
+      if (looksLikeLegacyDashboardConfig(row.config)
+        && JSON.stringify(local.config) !== remoteJson) {
+        // Alte flache Dashboard-Zeile: echte Bot-Konfiguration bleibt
+        // maßgeblich und wird unten per Flush hochgeladen.
+        nextConfig = local.config;
+      } else if (localDirty) {
+        nextConfig = threeWayMerge(JSON.parse(snap.configJson), local.config, remoteConfig);
+      } else if (!snap?.configJson) {
+        // Noch kein Sync-Stand für diese Guild: Nicht-Defaults beider
+        // Seiten zusammenführen statt lokal zu überschreiben.
+        nextConfig = mergeNonDefault(local.config, remoteConfig, defaultGuildConfig());
+      } else {
+        nextConfig = remoteConfig;
+      }
       assignInPlace(db[gid], mergeGuildData(nextConfig, local.runtime));
       initializedGuilds.add(gid);
       snapshots.set(gid, {
@@ -377,7 +473,16 @@ async function pollSupabase() {
         version: row.version ?? null,
         runtimeVersion: snap?.runtimeVersion ?? null,
       });
+      persistSyncBase(gid, remoteConfig, undefined);
+      adopted = true;
       console.log(`[store] Dashboard-Konfiguration für Guild ${gid} übernommen`);
+    }
+    if (adopted) {
+      // Journal aktuell halten, damit ein Neustart nicht mit veraltetem
+      // lokalen Stand gegen die Dashboard-Änderung antritt.
+      try { writeLocalFile(); } catch (err) {
+        console.error('[store] Lokales Backup konnte nicht geschrieben werden:', err.message);
+      }
     }
     await flushStore().catch((err) => {
       console.error('[store] Supabase-Schreiben fehlgeschlagen:', err.message);
@@ -491,43 +596,71 @@ async function initStore() {
   const guildMeta = meta().guilds;
 
   for (const row of configRows) {
+    if (typeof row.guild_id === 'number') {
+      console.error('[store] guild_configs.guild_id ist eine Zahl statt Text. '
+        + 'Bitte SQL-Migration 20261213_guild_id_text.sql ausführen, sonst gehen Snowflake-IDs kaputt.');
+    }
     const gid = String(row.guild_id);
     supabaseGuildIds.add(gid);
     const runtimeRow = runtimeByGuild.get(gid);
-    const hadLocal = preexistingGuildIds.has(gid) && isPlainObject(db[gid]);
-    const local = hadLocal ? splitGuildData(db[gid]) : null;
+    // Jeder vorhandene lokale Stand zählt, auch wenn die Guild erst im
+    // Local-Modus (Supabase vorübergehend nicht erreichbar) per Command
+    // konfiguriert wurde. Reine Default-Guilds verlieren im Merge unten
+    // gegen echte Dashboard-Werte.
+    const local = isPlainObject(db[gid]) ? splitGuildData(db[gid]) : null;
     const remoteConfig = splitGuildData(mergeGuildData(row.config, null)).config;
-
-    // Legacy-Zeile (alte flache Dashboard-Defaults) oder neuere lokale
-    // Änderung darf die echte Bot-Konfiguration nicht verdrängen.
     const legacyRow = looksLikeLegacyDashboardConfig(row.config);
-    const localNewer = local
-      && guildMeta[gid]?.configSavedAt
-      && row.updated_at
-      && guildMeta[gid].configSavedAt > row.updated_at;
-    const localConfigWins = Boolean(local && (legacyRow || localNewer)
-      && JSON.stringify(local.config) !== JSON.stringify(remoteConfig));
     if (legacyRow && local) {
       console.warn(`[store] Legacy-Dashboard-Zeile für Guild ${gid} erkannt, lokale Bot-Konfiguration bleibt maßgeblich`);
+    }
+
+    // Reconciliation statt pauschalem Überschreiben:
+    // - Legacy-Zeile: lokale Bot-Konfiguration gewinnt.
+    // - Bekannter Sync-Stand: Drei-Wege-Merge, sodass Command-Änderungen
+    //   aus der Offline-Zeit und Dashboard-Änderungen beide überleben.
+    // - Kein Sync-Stand (alte data.json): Nicht-Default-Werte beider
+    //   Seiten zusammenführen, damit früher per Command gesetzte
+    //   Konfiguration erkannt wird und Dashboard-Defaults sie nicht
+    //   verdrängen; bei echtem Konflikt gewinnt das Dashboard.
+    let config;
+    if (!local) {
+      config = remoteConfig;
+    } else if (legacyRow) {
+      config = local.config;
+    } else if (isPlainObject(guildMeta[gid]?.syncedConfig)) {
+      const base = splitGuildData(mergeGuildData(guildMeta[gid].syncedConfig, null)).config;
+      config = threeWayMerge(base, local.config, remoteConfig);
+    } else {
+      config = mergeNonDefault(local.config, remoteConfig, defaultGuildConfig());
+      if (JSON.stringify(local.config) !== JSON.stringify(remoteConfig)) {
+        console.warn(`[store] Guild ${gid}: lokale und Dashboard-Konfiguration ohne Sync-Stand zusammengeführt`);
+      }
     }
 
     let runtime;
     let runtimeSnapshotJson;
     if (runtimeRow) {
       const remoteRuntime = normalizeGuildRuntime(runtimeRow.runtime);
-      const localRuntimeNewer = local
-        && guildMeta[gid]?.runtimeSavedAt
-        && runtimeRow.updated_at
-        && guildMeta[gid].runtimeSavedAt > runtimeRow.updated_at;
-      runtime = localRuntimeNewer ? local.runtime : remoteRuntime;
+      if (!local) {
+        runtime = remoteRuntime;
+      } else if (isPlainObject(guildMeta[gid]?.syncedRuntime)) {
+        runtime = threeWayMerge(
+          normalizeGuildRuntime(guildMeta[gid].syncedRuntime),
+          local.runtime,
+          remoteRuntime,
+        );
+      } else {
+        runtime = mergeNonDefault(local.runtime, remoteRuntime, defaultGuildRuntime());
+      }
       runtimeSnapshotJson = JSON.stringify(remoteRuntime);
+      persistSyncBase(gid, remoteConfig, remoteRuntime);
     } else {
       runtime = local ? local.runtime : null;
       // Keine Runtime-Zeile: Upload erzwingen statt als gespeichert zu gelten.
       runtimeSnapshotJson = null;
+      persistSyncBase(gid, remoteConfig, undefined);
     }
 
-    const config = localConfigWins ? local.config : remoteConfig;
     db[gid] = mergeGuildData(config, runtime);
     initializedGuilds.add(gid);
     snapshots.set(gid, {
@@ -542,11 +675,9 @@ async function initStore() {
   const remotePending = isPlainObject(globalRuntime?.runtime?.pending)
     ? globalRuntime.runtime.pending
     : null;
-  const localPendingNewer = meta().pendingSavedAt
-    && globalRuntime?.updated_at
-    && meta().pendingSavedAt > globalRuntime.updated_at;
-  if (remotePending && !localPendingNewer) {
-    db._pending = remotePending;
+  if (remotePending) {
+    // Ausstehende Bewertungen beider Seiten behalten statt eine zu löschen.
+    db._pending = { ...remotePending, ...(isPlainObject(db._pending) ? db._pending : {}) };
   }
   snapshots.set(GLOBAL_RUNTIME_ID, {
     configJson: null,
@@ -569,6 +700,11 @@ async function initStore() {
     console.error('[store] Initiales Schreiben nach Supabase fehlgeschlagen:', err.message);
     scheduleSave();
   });
+  // Zusammengeführten Stand und Sync-Basis ins Journal schreiben, damit
+  // ein Neustart nicht wieder mit veralteter data.json startet.
+  try { writeLocalFile(); } catch (err) {
+    console.error('[store] Lokales Backup konnte nicht geschrieben werden:', err.message);
+  }
 
   if (pollTimer) clearInterval(pollTimer);
   const pollMs = Math.min(
@@ -598,4 +734,5 @@ module.exports = {
   setBotGuildIds,
   storeStatus,
   threeWayMerge,
+  mergeNonDefault,
 };

@@ -122,3 +122,47 @@ test('collectConfigIds sammelt Kanal- und Rollen-IDs', () => {
   assert.deepEqual(channelIds, [CHANNEL]);
   assert.deepEqual(roleIds, [ROLE]);
 });
+
+test('Dashboard-Speichern lädt nach Neuladen exakt dieselben Werte', () => {
+  const flat = {
+    honeypot_channel_id: CHANNEL,
+    honeypot_enabled: true,
+    honeypot_title: 'Falle',
+    honeypot_description: 'Nicht schreiben',
+    honeypot_kick_dm: 'Kick DM',
+    honeypot_show_count: false,
+    anti_invite: false,
+    anti_spam: false,
+    anti_link: true,
+    anti_caps: true,
+    anti_mass_mention: false,
+    badword_filter: true,
+    badwords: 'eins, zwei',
+    security_ignored_channel_ids: CHANNEL,
+    security_log_channel_id: CHANNEL,
+    auto_timeout_minutes: 0,
+    ticket_panel_title: 'Hilfe',
+    ticket_panel_description: 'Beschreibung',
+    ticket_panel_color: '#123456',
+    ticket_log_channel_id: CHANNEL,
+    ticket_max_open: 3,
+    rating_enabled: false,
+    rating_channel_id: CHANNEL,
+    verify_channel_id: CHANNEL,
+    verify_role_id: ROLE,
+    verify_remove_role_id: ROLE,
+    verify_log_channel_id: CHANNEL,
+    verify_title: 'Verify',
+    verify_description: 'Code eingeben',
+    application_status_channel_id: CHANNEL,
+    application_panel_title: 'Bewerbungen neu',
+    application_panel_description: 'Bereich wählen',
+  };
+  // POST speichert dashboardToGuildConfig(...), GET liefert
+  // guildConfigToDashboard(...) – beides muss verlustfrei sein.
+  const saved = dashboardToGuildConfig(flat, defaultGuildConfig());
+  assert.deepEqual(guildConfigToDashboard(saved), flat);
+  // Und ein zweites Speichern des geladenen Stands ändert nichts.
+  const savedAgain = dashboardToGuildConfig(guildConfigToDashboard(saved), saved);
+  assert.deepEqual(savedAgain, saved);
+});

@@ -141,9 +141,15 @@ Hinweise:
 - Dashboard und Bot schreiben per Compare-and-Swap (`version`).
   Bei gleichzeitigem Speichern meldet das Dashboard einen Konflikt
   statt still zu überschreiben; dann neu laden.
-- Die lokale `data.json` bleibt als Journal/Backup aktuell. Bei
-  Supabase-Ausfall läuft der Bot lokal weiter und gleicht beim
-  nächsten erfolgreichen Start ab (neuere lokale Änderung gewinnt).
+- Die lokale `data.json` bleibt als Journal/Backup aktuell und hält
+  unter `_meta` den zuletzt synchronisierten Stand fest. Bei
+  Supabase-Ausfall läuft der Bot lokal weiter; beim nächsten
+  erfolgreichen Start führt ein Drei-Wege-Merge Command- und
+  Dashboard-Änderungen zusammen, statt eine Seite zu überschreiben.
+  Alte `data.json` ohne Sync-Stand (Konfiguration von vor der
+  Web-Konfiguration) wird beim Start erkannt: Nicht-Default-Werte
+  werden nach Supabase übernommen und erscheinen im Dashboard.
+  Dafür den Bot nach einem Deploy einmal neu starten.
 - Geänderte Panel-Titel/-Texte wirken erst nach erneutem Senden des
   Panels über Dashboard oder Slash-Command.
 
