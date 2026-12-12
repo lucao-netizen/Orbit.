@@ -1,13 +1,21 @@
-const { getBaseUrl } = require('./_utils');
+const { getBaseUrl, createOAuthState, requireMethod } = require('./_utils');
+const { discordClientId } = require('../utils/env');
 
 module.exports = (req, res) => {
-  const clientId = process.env.CLIENT_ID || '1578127045404135556';
-  const redirectUri = `${getBaseUrl(req)}/api/callback`;
-  const url =
-    `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}` +
-    `&response_type=code&scope=${encodeURIComponent('identify guilds')}` +
-    `&redirect_uri=${encodeURIComponent(redirectUri)}`;
+  if (!requireMethod(req, res, ['GET'])) return;
+  const baseUrl = getBaseUrl(req);
+  if (!baseUrl) return res.status(500).send('Server ist nicht vollständig konfiguriert.');
 
-  res.writeHead(302, { Location: url });
+  const { state, cookie } = createOAuthState();
+  const params = new URLSearchParams({
+    client_id: discordClientId(),
+    response_type: 'code',
+    scope: 'identify guilds',
+    redirect_uri: `${baseUrl}/api/callback`,
+    state,
+  });
+
+  res.setHeader('Set-Cookie', cookie);
+  res.writeHead(302, { Location: `https://discord.com/oauth2/authorize?${params.toString()}` });
   res.end();
 };

@@ -208,6 +208,7 @@
         <a href="#so-hilft-ihr-uns">So hilft ihr uns</a>
         <a href="#dashboard">Dashboard</a>
         <a href="#panel-sender">Panel senden</a>
+        <a href="/api/invite" target="_blank" rel="noopener noreferrer">Orbit einladen</a>
       </nav>
     </div>
   </header>
@@ -217,12 +218,12 @@
       <div class="container">
         <h1>Dein Discord-Server im <span>Web-Dashboard</span>.</h1>
         <p>
-          Konfiguriere Sicherheit, Honeypot, Tickets, Verifizierung, Bewertungen und Logs zentral im Browser –
+          Konfiguriere Sicherheit, Honeypot, Tickets, Verifizierung und Bewerbungen zentral im Browser –
           schnell, übersichtlich und direkt mit Orbit synchronisiert.
         </p>
         <div class="hero-actions">
           <a href="#dashboard" class="btn btn-primary">Dashboard öffnen</a>
-          <a href="#panel-sender" class="btn btn-secondary">Panel senden</a>
+          <a href="/api/invite" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Orbit einladen</a>
         </div>
       </div>
     </section>
@@ -250,7 +251,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Server-Dashboard</h2>
-          <p>Wähle ein Modul aus, wähle Kanäle oder Rollen direkt aus oder schreibe sie frei ein.</p>
+          <p>Wähle einen Server mit Orbit und ein Modul aus. Kanäle und Rollen wählst du aus den Listen.</p>
         </div>
 
         <div class="dashboard-shell">
@@ -266,8 +267,14 @@
               <span id="userBadge" class="user-badge">Prüfe Session…</span>
               <a id="loginBtn" href="/api/auth" class="btn btn-primary" hidden>Mit Discord einloggen</a>
               <button id="refreshBtn" type="button" class="btn btn-secondary">Aktualisieren</button>
-              <a id="logoutBtn" href="/api/logout" class="btn btn-secondary" hidden>Logout</a>
+              <button id="logoutBtn" type="button" class="btn btn-secondary" hidden>Logout</button>
             </div>
+          </div>
+
+          <div id="inviteBanner" class="change-item" hidden style="margin-bottom: 18px;">
+            <strong>Orbit ist noch nicht auf diesem Server.</strong>
+            <span>Lade Orbit ein, um das Dashboard für diesen Server zu nutzen.</span>
+            <a id="inviteGuildBtn" href="/api/invite" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Orbit auf diesen Server einladen</a>
           </div>
 
           <div class="module-grid" role="tablist" aria-label="Dashboard Module">
@@ -277,19 +284,15 @@
             </button>
             <button type="button" class="module-card" data-module="tickets">
               <strong>Ticketsystem</strong>
-              <span>Kategorie, Support-Rolle & Logs</span>
+              <span>Panel, Log-Kanal & Bewertungen</span>
             </button>
             <button type="button" class="module-card" data-module="verification">
               <strong>Verifizierung</strong>
               <span>Zugang, Rolle & Ablauf</span>
             </button>
-            <button type="button" class="module-card" data-module="reviews">
-              <strong>Bewertungen</strong>
-              <span>Feedback-Kanal & Regeln</span>
-            </button>
-            <button type="button" class="module-card" data-module="logs">
-              <strong>Logs & Moderation</strong>
-              <span>Mod-, Nachrichten- & Member-Logs</span>
+            <button type="button" class="module-card" data-module="bewerbung">
+              <strong>Bewerbungen</strong>
+              <span>Status-Kanal & Panel</span>
             </button>
           </div>
 
@@ -301,41 +304,57 @@
               <div id="panel-security" class="module-panel active">
                 <div class="panel-header">
                   <h3>Sicherheit & Honeypot konfigurieren</h3>
-                  <p>Lege fest, wie Orbit auf verdächtige Nachrichten, Links oder den Honeypot-Kanal reagiert und welche Schutzfilter aktiv sein sollen.</p>
+                  <p>Diese Einstellungen nutzt der Bot direkt. Änderungen gelten nach dem Speichern innerhalb weniger Sekunden.</p>
                 </div>
-
                 <div class="form-grid">
                   <div class="field">
-                    <label for="honeypot_channel_id">Honeypot-Kanal</label>
+                    <label>Honeypot-Kanal</label>
                     <div class="picker-combo">
-                      <select data-select-for="honeypot_channel_id" data-kind="channel">
-                        <option value="">Kanal aus Liste wählen…</option>
-                      </select>
-                      <input type="text" id="honeypot_channel_id" name="honeypot_channel_id" data-label="Honeypot-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
+                      <select data-select-for="honeypot_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
+                      <input type="text" id="honeypot_channel_id" name="honeypot_channel_id" data-label="Honeypot-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
-                    <small>Direkt aus der Liste wählen oder frei einen Kanalnamen / eine ID eingeben.</small>
                   </div>
-
                   <div class="field">
-                    <label for="auto_timeout_minutes">Auto-Timeout (Minuten, 0 = aus)</label>
-                    <input type="number" id="auto_timeout_minutes" name="auto_timeout_minutes" data-label="Auto-Timeout (Min.)" min="0" value="5" />
-                    <small>Zeitspanne in Minuten, für die auffällige Nutzer vorübergehend stummgeschaltet werden.</small>
+                    <label>Auto-Timeout (Minuten, 0 = aus)</label>
+                    <input type="number" id="auto_timeout_minutes" name="auto_timeout_minutes" data-label="Auto-Timeout (Minuten, 0 = aus)" min="0" max="1440" value="5" />
                   </div>
-
                   <div class="field">
-                    <label for="honeypot_kick_dm">Honeypot Kick-DM</label>
+                    <label>Sicherheits-Log-Kanal</label>
+                    <div class="picker-combo">
+                      <select data-select-for="security_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
+                      <input type="text" id="security_log_channel_id" name="security_log_channel_id" data-label="Sicherheits-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Honeypot-Titel</label>
+                    <input type="text" id="honeypot_title" name="honeypot_title" data-label="Honeypot-Titel" placeholder="" maxlength="256" />
+                  </div>
+                  <div class="field">
+                    <label>Honeypot Kick-DM</label>
                     <input type="text" id="honeypot_kick_dm" name="honeypot_kick_dm" data-label="Honeypot Kick-DM" placeholder="Du wurdest auf {server} gekickt…" />
-                    <small>Direktnachricht beim Kick über den Honeypot (Platzhalter: {server}, {user}).</small>
+                  </div>
+                  <div class="field">
+                    <label>Verbotene Wörter (mit Komma trennen)</label>
+                    <input type="text" id="badwords" name="badwords" data-label="Verbotene Wörter (mit Komma trennen)" placeholder="wort1, wort2" />
+                  </div>
+                  <div class="field">
+                    <label>Ausnahme-Kanal-IDs (mit Komma trennen)</label>
+                    <input type="text" id="security_ignored_channel_ids" name="security_ignored_channel_ids" data-label="Ausnahme-Kanal-IDs (mit Komma trennen)" placeholder="123456789012345678" />
                   </div>
                 </div>
-
+                <div class="field">
+                  <label for="honeypot_description">Honeypot-Warntext</label>
+                  <textarea id="honeypot_description" name="honeypot_description" data-label="Honeypot-Warntext" maxlength="4096"></textarea>
+                </div>
                 <div class="toggles-grid">
-                  <label class="toggle-box"><input type="checkbox" id="honeypot_show_count" name="honeypot_show_count" data-label="Honeypot Kick-Anzahl" checked /><span>Honeypot Kick-Anzahl anzeigen</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_invite" name="anti_invite" data-label="Anti-Invite" /><span>Anti-Invite aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_spam" name="anti_spam" data-label="Anti-Spam" /><span>Anti-Spam aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_link" name="anti_link" data-label="Anti-Link" /><span>Anti-Link aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_caps" name="anti_caps" data-label="Anti-CAPS" /><span>Anti-CAPS aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="badword_filter" name="badword_filter" data-label="Badword-Filter" /><span>Badword-Filter aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="honeypot_enabled" name="honeypot_enabled" data-label="Honeypot aktiv" /><span>Honeypot aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="honeypot_show_count" name="honeypot_show_count" data-label="Honeypot Kick-Anzahl anzeigen" checked /><span>Honeypot Kick-Anzahl anzeigen</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="anti_invite" name="anti_invite" data-label="Anti-Invite aktiv" checked /><span>Anti-Invite aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="anti_spam" name="anti_spam" data-label="Anti-Spam aktiv" checked /><span>Anti-Spam aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="anti_link" name="anti_link" data-label="Anti-Link aktiv" /><span>Anti-Link aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="anti_caps" name="anti_caps" data-label="Anti-CAPS aktiv" /><span>Anti-CAPS aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="anti_mass_mention" name="anti_mass_mention" data-label="Anti-Mass-Mention aktiv" checked /><span>Anti-Mass-Mention aktiv</span></label>
+                  <label class="toggle-box"><input type="checkbox" id="badword_filter" name="badword_filter" data-label="Badword-Filter aktiv" /><span>Badword-Filter aktiv</span></label>
                 </div>
               </div>
 
@@ -343,45 +362,42 @@
               <div id="panel-tickets" class="module-panel">
                 <div class="panel-header">
                   <h3>Ticketsystem einrichten</h3>
-                  <p>Bestimme, wo neue Tickets erstellt werden, welches Team Zugriff erhält und wie Nutzer im Ticket begrüßt werden.</p>
+                  <p>Panel-Aussehen, Log-Kanal, Bewertungen nach Ticket-Schluss und Ticket-Limit. Ticket-Kategorien verwaltest du aktuell noch mit <code>/kategorie-setzen</code> in Discord.</p>
                 </div>
-
-                <div class="toggles-grid" style="margin-bottom: 18px;">
-                  <label class="toggle-box"><input type="checkbox" id="tickets_enabled" name="tickets_enabled" data-label="Ticketsystem" /><span>Ticketsystem aktiv</span></label>
-                </div>
-
                 <div class="form-grid">
                   <div class="field">
-                    <label for="ticket_category_id">Ticket-Kategorie</label>
-                    <div class="picker-combo">
-                      <select data-select-for="ticket_category_id" data-kind="category"><option value="">Kategorie aus Liste wählen…</option></select>
-                      <input type="text" id="ticket_category_id" name="ticket_category_id" data-label="Ticket-Kategorie" list="discordOptionsList" placeholder="Kategorie wählen oder Namen / ID schreiben…" />
-                    </div>
+                    <label>Ticket-Panel-Titel</label>
+                    <input type="text" id="ticket_panel_title" name="ticket_panel_title" data-label="Ticket-Panel-Titel" placeholder="" maxlength="256" />
                   </div>
                   <div class="field">
-                    <label for="ticket_support_role_id">Support-Rolle</label>
-                    <div class="picker-combo">
-                      <select data-select-for="ticket_support_role_id" data-kind="role"><option value="">Rolle aus Liste wählen…</option></select>
-                      <input type="text" id="ticket_support_role_id" name="ticket_support_role_id" data-label="Support-Rolle" list="discordOptionsList" placeholder="Rolle wählen oder Namen / ID schreiben…" />
-                    </div>
+                    <label>Ticket-Panel-Farbe</label>
+                    <input type="text" id="ticket_panel_color" name="ticket_panel_color" data-label="Ticket-Panel-Farbe" placeholder="#5865F2" maxlength="7" />
                   </div>
                   <div class="field">
-                    <label for="ticket_log_channel_id">Log-/Transcript-Kanal</label>
+                    <label>Ticket-Log-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="ticket_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="ticket_log_channel_id" name="ticket_log_channel_id" data-label="Ticket-Log-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
+                      <input type="text" id="ticket_log_channel_id" name="ticket_log_channel_id" data-label="Ticket-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
                   </div>
                   <div class="field">
-                    <label for="ticket_max_open">Max. Tickets pro Nutzer</label>
-                    <input type="number" id="ticket_max_open" name="ticket_max_open" data-label="Max. Tickets / User" min="1" max="100" value="1" />
+                    <label>Bewertungs-Kanal</label>
+                    <div class="picker-combo">
+                      <select data-select-for="rating_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
+                      <input type="text" id="rating_channel_id" name="rating_channel_id" data-label="Bewertungs-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Max. Tickets pro Nutzer</label>
+                    <input type="number" id="ticket_max_open" name="ticket_max_open" data-label="Max. Tickets pro Nutzer" min="1" max="10" value="1" />
                   </div>
                 </div>
-
                 <div class="field">
-                  <label for="ticket_welcome_message">Willkommensnachricht im Ticket</label>
-                  <textarea id="ticket_welcome_message" name="ticket_welcome_message" data-label="Ticket-Willkommen" placeholder="Hallo {user}, unser Team meldet sich gleich bei dir!"></textarea>
-                  <small>Erste Nachricht beim Öffnen eines Tickets (Platzhalter: {user}, {ticket}).</small>
+                  <label for="ticket_panel_description">Ticket-Panel-Beschreibung</label>
+                  <textarea id="ticket_panel_description" name="ticket_panel_description" data-label="Ticket-Panel-Beschreibung" maxlength="4096"></textarea>
+                </div>
+                <div class="toggles-grid">
+                  <label class="toggle-box"><input type="checkbox" id="rating_enabled" name="rating_enabled" data-label="Bewertung nach Ticket-Schluss aktiv" checked /><span>Bewertung nach Ticket-Schluss aktiv</span></label>
                 </div>
               </div>
 
@@ -389,114 +405,70 @@
               <div id="panel-verification" class="module-panel">
                 <div class="panel-header">
                   <h3>Verifizierung konfigurieren</h3>
-                  <p>Lege fest, welche Rolle nach erfolgreicher Verifizierung vergeben wird und wie der Ablauf für neue Mitglieder aussieht.</p>
+                  <p>Kanal, Rollen und Panel-Text für die Code-Verifizierung. Das Panel sendest du unten mit „Panel senden“.</p>
                 </div>
-
-                <div class="toggles-grid" style="margin-bottom: 18px;">
-                  <label class="toggle-box"><input type="checkbox" id="verification_enabled" name="verification_enabled" data-label="Verifizierung" /><span>Verifizierung aktiv</span></label>
-                </div>
-
                 <div class="form-grid">
                   <div class="field">
-                    <label for="verify_channel_id">Verifizierungs-Kanal</label>
+                    <label>Verifizierungs-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="verify_channel_id" name="verify_channel_id" data-label="Verifizierungs-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
+                      <input type="text" id="verify_channel_id" name="verify_channel_id" data-label="Verifizierungs-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
                   </div>
                   <div class="field">
-                    <label for="verify_role_id">Verifiziert-Rolle</label>
+                    <label>Rolle geben</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_role_id" data-kind="role"><option value="">Rolle aus Liste wählen…</option></select>
-                      <input type="text" id="verify_role_id" name="verify_role_id" data-label="Verifiziert-Rolle" list="discordOptionsList" placeholder="Rolle wählen oder Namen / ID schreiben…" />
+                      <input type="text" id="verify_role_id" name="verify_role_id" data-label="Rolle geben" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
                   </div>
                   <div class="field">
-                    <label for="verify_log_channel_id">Log-Kanal</label>
+                    <label>Rolle entfernen</label>
+                    <div class="picker-combo">
+                      <select data-select-for="verify_remove_role_id" data-kind="role"><option value="">Rolle aus Liste wählen…</option></select>
+                      <input type="text" id="verify_remove_role_id" name="verify_remove_role_id" data-label="Rolle entfernen" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Verify-Log-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="verify_log_channel_id" name="verify_log_channel_id" data-label="Verify-Log-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
+                      <input type="text" id="verify_log_channel_id" name="verify_log_channel_id" data-label="Verify-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
                   </div>
+                  <div class="field">
+                    <label>Panel-Titel</label>
+                    <input type="text" id="verify_title" name="verify_title" data-label="Panel-Titel" placeholder="" maxlength="256" />
+                  </div>
                 </div>
-
                 <div class="field">
-                  <label for="verify_success_message">Bestätigungstext</label>
-                  <textarea id="verify_success_message" name="verify_success_message" data-label="Verify-Bestätigung" placeholder="Du wurdest erfolgreich verifiziert und freigeschaltet!"></textarea>
+                  <label for="verify_description">Panel-Beschreibung</label>
+                  <textarea id="verify_description" name="verify_description" data-label="Verify-Beschreibung" maxlength="4096"></textarea>
                 </div>
               </div>
 
-              <!-- 4. Bewertungen -->
-              <div id="panel-reviews" class="module-panel">
+              <!-- 4. Bewerbungen -->
+              <div id="panel-bewerbung" class="module-panel">
                 <div class="panel-header">
-                  <h3>Bewertungen einrichten</h3>
-                  <p>Steuere, wo Bewertungen landen, ob ein Mindest-Text nötig ist und wie Rückmeldungen dargestellt werden.</p>
+                  <h3>Bewerbungen einrichten</h3>
+                  <p>Status-Kanal und Panel-Text. Bewerbungskategorien mit Fragen verwaltest du aktuell noch mit <code>/bewerbung-kategorie</code> in Discord.</p>
                 </div>
-
-                <div class="toggles-grid" style="margin-bottom: 18px;">
-                  <label class="toggle-box"><input type="checkbox" id="reviews_enabled" name="reviews_enabled" data-label="Bewertungen" /><span>Bewertungen aktiv</span></label>
-                </div>
-
                 <div class="form-grid">
                   <div class="field">
-                    <label for="review_channel_id">Bewertungs-Kanal</label>
+                    <label>Status-Kanal</label>
                     <div class="picker-combo">
-                      <select data-select-for="review_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="review_channel_id" name="review_channel_id" data-label="Bewertungs-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
+                      <select data-select-for="application_status_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
+                      <input type="text" id="application_status_channel_id" name="application_status_channel_id" data-label="Status-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
                   </div>
                   <div class="field">
-                    <label for="review_log_channel_id">Log-Kanal</label>
-                    <div class="picker-combo">
-                      <select data-select-for="review_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="review_log_channel_id" name="review_log_channel_id" data-label="Review-Log-Kanal" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="review_min_length">Mindestlänge für Text (Zeichen)</label>
-                    <input type="number" id="review_min_length" name="review_min_length" data-label="Mindestlänge Review" min="0" max="2000" value="15" />
+                    <label>Bewerbungs-Panel-Titel</label>
+                    <input type="text" id="application_panel_title" name="application_panel_title" data-label="Bewerbungs-Panel-Titel" placeholder="" maxlength="256" />
                   </div>
                 </div>
-
                 <div class="field">
-                  <label for="review_confirm_message">Bestätigungsnachricht</label>
-                  <input type="text" id="review_confirm_message" name="review_confirm_message" data-label="Review-Bestätigung" placeholder="Danke für deine Bewertung!" />
-                </div>
-              </div>
-
-              <!-- 5. Logs & Moderation -->
-              <div id="panel-logs" class="module-panel">
-                <div class="panel-header">
-                  <h3>Logs & Moderation einstellen</h3>
-                  <p>Wähle aus, welche Server-Ereignisse protokolliert werden und in welchen Kanälen die Logs erscheinen sollen.</p>
-                </div>
-
-                <div class="form-grid">
-                  <div class="field">
-                    <label for="mod_log_channel_id">Mod-Log Kanal</label>
-                    <div class="picker-combo">
-                      <select data-select-for="mod_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="mod_log_channel_id" name="mod_log_channel_id" data-label="Mod-Log" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="message_log_channel_id">Nachrichten-Log Kanal</label>
-                    <div class="picker-combo">
-                      <select data-select-for="message_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="message_log_channel_id" name="message_log_channel_id" data-label="Nachrichten-Log" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="member_log_channel_id">Mitglieder-Log Kanal</label>
-                    <div class="picker-combo">
-                      <select data-select-for="member_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
-                      <input type="text" id="member_log_channel_id" name="member_log_channel_id" data-label="Mitglieder-Log" list="discordOptionsList" placeholder="Kanal wählen oder Namen / ID schreiben…" />
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="default_timeout_minutes">Standard-Timeout-Dauer (Minuten)</label>
-                    <input type="number" id="default_timeout_minutes" name="default_timeout_minutes" data-label="Standard-Timeout (Min.)" min="0" value="10" />
-                  </div>
+                  <label for="application_panel_description">Bewerbungs-Panel-Beschreibung</label>
+                  <textarea id="application_panel_description" name="application_panel_description" data-label="Bewerbungs-Panel-Beschreibung" maxlength="4096"></textarea>
                 </div>
               </div>
 
@@ -522,7 +494,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Panel senden</h2>
-          <p>Sende ein vorgefertigtes Panel/Embed in einen Kanal des aktuell gewählten Servers.</p>
+          <p>Sende ein echtes, bedienbares Orbit-Panel in einen Kanal des aktuell gewählten Servers. Ticket- und Bewerbungs-Panels brauchen vorher Kategorien aus Discord.</p>
         </div>
 
         <div class="panel-send-shell">
@@ -533,8 +505,9 @@
                 <select id="panelType">
                   <option value="tickets">🎫 Ticketsystem</option>
                   <option value="verification">✅ Verifizierung</option>
-                  <option value="reviews">⭐ Bewertungen</option>
-                  <option value="custom">Benutzerdefiniert</option>
+                  <option value="bewerbung">📋 Bewerbungen</option>
+                  <option value="honeypot">🍯 Honeypot-Warnung</option>
+                  <option value="custom">Eigene Nachricht (kein Panel)</option>
                 </select>
                 <small>Bestimmt Titel, Beschreibung & Farbe, falls du diese leer lässt.</small>
               </div>
@@ -663,6 +636,8 @@
     const panelDescription = $("panelDescription");
     const panelContent     = $("panelContent");
     const sendPanelBtn     = $("sendPanelBtn");
+    const inviteBanner     = $("inviteBanner");
+    const inviteGuildBtn   = $("inviteGuildBtn");
 
     // ============================================================
     // Modul-Tabs
@@ -686,21 +661,26 @@
     // Konstanten
     // ============================================================
     const DEFAULT_CONFIG = {
-      honeypot_channel_id: "", auto_timeout_minutes: 5, honeypot_kick_dm: "", honeypot_show_count: true,
-      anti_invite: false, anti_spam: false, anti_link: false, anti_caps: false, badword_filter: false,
-      tickets_enabled: false, ticket_category_id: "", ticket_support_role_id: "", ticket_log_channel_id: "",
-      ticket_max_open: 1, ticket_welcome_message: "",
-      verification_enabled: false, verify_channel_id: "", verify_role_id: "", verify_log_channel_id: "",
-      verify_success_message: "",
-      reviews_enabled: false, review_channel_id: "", review_log_channel_id: "", review_min_length: 15,
-      review_confirm_message: "",
-      mod_log_channel_id: "", message_log_channel_id: "", member_log_channel_id: "", default_timeout_minutes: 10,
+      honeypot_channel_id: "", honeypot_enabled: false, honeypot_title: "",
+      honeypot_description: "", honeypot_kick_dm: "", honeypot_show_count: true,
+      anti_invite: true, anti_spam: true, anti_link: false, anti_caps: false,
+      anti_mass_mention: true, badword_filter: false, badwords: "",
+      security_ignored_channel_ids: "", security_log_channel_id: "",
+      auto_timeout_minutes: 5,
+      ticket_panel_title: "", ticket_panel_description: "", ticket_panel_color: "#5865F2",
+      ticket_log_channel_id: "", ticket_max_open: 1,
+      rating_enabled: true, rating_channel_id: "",
+      verify_channel_id: "", verify_role_id: "", verify_remove_role_id: "",
+      verify_log_channel_id: "", verify_title: "", verify_description: "",
+      application_status_channel_id: "", application_panel_title: "",
+      application_panel_description: "",
     };
 
     const PANEL_PRESETS = {
       tickets:      { title: "🎫 Support-Ticketsystem",  description: "Klicke unten oder nutze den Befehl, um ein Support-Ticket zu eröffnen.", color: 0x5865f2 },
       verification: { title: "✅ Server-Verifizierung",   description: "Schließe die Verifizierung ab, um vollen Zugriff zu erhalten.",          color: 0x57f287 },
-      reviews:      { title: "⭐ Community-Bewertungen",  description: "Teile dein Feedback oder deine Bewertung zu unserem Server.",           color: 0xfee75c },
+      bewerbung:    { title: "📋 Bewerbungen",            description: "Wähle unten den Bereich aus, für den du dich bewerben möchtest.",        color: 0x7c6cff },
+      honeypot:     { title: "",                          description: "",                                                                       color: 0xed4245 },
       custom:       { title: "",                          description: "",                                                                       color: 0x7c6cff },
     };
 
@@ -713,6 +693,10 @@
       configReady: false,
       saving: false,
       savedSnapshot: null,
+      configVersion: null,
+      guildsById: {},
+      guildGeneration: 0,
+      sendingPanel: false,
     };
 
     const metaCache = Object.create(null);
@@ -850,6 +834,7 @@
           signal: controller.signal,
           credentials: "include",
           headers: {
+            ...(options.method && options.method !== "GET" ? { "X-Orbit-CSRF": "1" } : {}),
             ...(options.headers || {}),
           },
         });
@@ -865,7 +850,7 @@
 
       if (!res.ok) {
         const msg =
-          (body && (body.error || body.message || body.details)) ||
+          (body && body.error) ||
           `${res.status} ${res.statusText || "Fehler"}`;
         const error = new Error(msg);
         error.status = res.status;
@@ -959,17 +944,17 @@
     async function loadGuildMeta(guildId) {
       if (!guildId) return;
       if (metaCache[guildId]) {
-        populatePickerOptions(metaCache[guildId]);
+        if (state.currentGuildId === guildId) populatePickerOptions(metaCache[guildId]);
         return;
       }
       try {
         const meta = await apiCall(`/api/guild-meta?guildId=${encodeURIComponent(guildId)}`, {}, 8000);
         if (meta && typeof meta === "object") {
           metaCache[guildId] = meta;
-          populatePickerOptions(meta);
+          if (state.currentGuildId === guildId) populatePickerOptions(meta);
         }
       } catch (_) {
-        metaCache[guildId] = { channels: [], categories: [], roles: [] };
+        // Fehler nicht cachen, nächster Versuch lädt neu.
       }
     }
 
@@ -1013,6 +998,7 @@
       state.currentGuildId = null;
       setConfigEnabled(false);
       setPanelEnabled(false);
+      if (inviteBanner) inviteBanner.hidden = true;
       updateDirtyState();
       renderActiveChanges();
       setPanelStatus("Wähle oben einen Server, um Panels senden zu können.", "warning");
@@ -1055,7 +1041,7 @@
 
       if (userBadge) {
         userBadge.textContent = user
-          ? `Eingeloggt als ${user.global_name || user.username || "Nutzer"}`
+          ? `Eingeloggt als ${user.globalName || user.global_name || user.username || "Nutzer"}`
           : "Eingeloggt";
       }
       if (loginBtn)  loginBtn.hidden = true;
@@ -1071,13 +1057,15 @@
         return;
       }
 
+      state.guildsById = {};
+      guilds.forEach((g) => { if (g && g.id) state.guildsById[String(g.id)] = g; });
       if (guildSelect) {
         guildSelect.innerHTML = "";
         guilds.forEach((g) => {
           if (!g || !g.id) return;
           const opt = document.createElement("option");
           opt.value = String(g.id);
-          opt.textContent = g.name || String(g.id);
+          opt.textContent = (g.name || String(g.id)) + (g.botPresent === false ? " – Orbit einladen" : "");
           guildSelect.appendChild(opt);
         });
         guildSelect.disabled = false;
@@ -1090,6 +1078,7 @@
     }
 
     async function onGuildChanged(guildId) {
+      const generation = ++state.guildGeneration;
       if (!guildId) {
         setConfigEnabled(false);
         setPanelEnabled(false);
@@ -1103,17 +1092,31 @@
       state.currentGuildId = guildId;
       state.configReady = false;
       state.savedSnapshot = null;
+      state.configVersion = null;
       setConfigEnabled(false);
       setPanelEnabled(false);
       updateDirtyState();
+
+      const guild = state.guildsById[String(guildId)];
+      if (guild && guild.botPresent === false) {
+        if (inviteBanner) inviteBanner.hidden = false;
+        if (inviteGuildBtn) inviteGuildBtn.href = guild.inviteUrl || `/api/invite?guildId=${encodeURIComponent(guildId)}`;
+        setStatus("Orbit ist noch nicht auf diesem Server. Lade Orbit ein und aktualisiere danach die Serverliste.", "warning");
+        setPanelStatus("Panels gehen erst, wenn Orbit auf dem Server ist.", "warning");
+        renderActiveChanges();
+        return;
+      }
+      if (inviteBanner) inviteBanner.hidden = true;
       setStatus("Lade Konfiguration…", "loading");
 
       loadGuildMeta(guildId);
 
       try {
         const data = await apiCall(`/api/config?guildId=${encodeURIComponent(guildId)}`, {}, 10000);
+        if (generation !== state.guildGeneration || state.currentGuildId !== guildId) return;
         const cfg = data && typeof data === "object" ? (data.config ?? data) : {};
         applyConfigData(cfg);
+        state.configVersion = (data && data.version !== undefined) ? data.version : null;
         state.savedSnapshot = JSON.stringify(collectFormData());
         state.configReady = true;
         setConfigEnabled(true);
@@ -1123,9 +1126,10 @@
         setPanelStatus("Bereit zum Senden.", "info");
         setPanelEnabled(true);
       } catch (err) {
+        if (generation !== state.guildGeneration || state.currentGuildId !== guildId) return;
         state.configReady = false;
         setConfigEnabled(false);
-        setPanelEnabled(true);
+        setPanelEnabled(false);
         updateDirtyState();
         renderActiveChanges();
         const suffix = err.status ? ` (HTTP ${err.status})` : "";
@@ -1142,8 +1146,7 @@
     if (logoutBtn) {
       logoutBtn.addEventListener("click", async (e) => {
         e.preventDefault();
-        try { await apiCall("/api/logout", { method: "POST" }, 5000); }
-        catch { try { await apiCall("/api/logout", {}, 5000); } catch { /* best effort */ } }
+        try { await apiCall("/api/logout", { method: "POST" }, 5000); } catch { /* best effort */ }
         setLoggedOut("Du wurdest ausgeloggt.");
       });
     }
@@ -1162,9 +1165,10 @@
         if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Speichert…"; }
         setStatus("Speichere Konfiguration…", "loading");
 
+        const savingGuildId = state.currentGuildId;
         try {
           const flat = collectFormData();
-          const payload = { guildId: state.currentGuildId, ...flat, config: { ...flat } };
+          const payload = { guildId: savingGuildId, version: state.configVersion, config: { ...flat } };
 
           const data = await apiCall("/api/config", {
             method: "POST",
@@ -1172,8 +1176,10 @@
             body: JSON.stringify(payload),
           }, 15000);
 
+          if (state.currentGuildId !== savingGuildId) return;
           const cfg = data && typeof data === "object" ? (data.config ?? data) : null;
           if (cfg && typeof cfg === "object") applyConfigData(cfg);
+          if (data && data.version !== undefined) state.configVersion = data.version;
 
           state.savedSnapshot = JSON.stringify(collectFormData());
           renderActiveChanges();
@@ -1225,6 +1231,7 @@
     if (panelForm) {
       panelForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (state.sendingPanel) return;
 
         if (!state.currentGuildId) {
           return setPanelStatus("Kein Server ausgewählt – bitte oben einloggen und Server wählen.", "error");
@@ -1256,6 +1263,7 @@
           return setPanelStatus("Ungültige Farbe. Erlaubt: #rrggbb oder 0–16777215.", "error");
         }
 
+        state.sendingPanel = true;
         if (sendPanelBtn) { sendPanelBtn.disabled = true; sendPanelBtn.textContent = "Sendet…"; }
         setPanelStatus("Sende Panel an Discord…", "loading");
 
@@ -1280,24 +1288,27 @@
           }, 15000);
 
           const msgId = (data && (data.messageId || data.id)) || null;
-          setPanelStatus(
-            msgId
-              ? `✓ Panel erfolgreich gesendet (messageId: ${msgId}).`
-              : "✓ Panel erfolgreich gesendet.",
-            "success"
-          );
+          if (data && data.warning) {
+            setPanelStatus(`Panel gesendet, aber: ${data.warning}`, "warning");
+          } else {
+            setPanelStatus(
+              msgId
+                ? `✓ Panel erfolgreich gesendet (messageId: ${msgId}).`
+                : "✓ Panel erfolgreich gesendet.",
+              "success"
+            );
+          }
         } catch (err) {
           const suffix = err.status ? ` (HTTP ${err.status})` : "";
-          const details = err.body && (err.body.details || err.body.message);
-          const detailText = details && details !== err.message ? ` – ${details}` : "";
           setPanelStatus(
-            `✗ Senden fehlgeschlagen${suffix}: ${err.message}${detailText}`,
+            `✗ Senden fehlgeschlagen${suffix}: ${err.message}`,
             "error"
           );
         } finally {
+          state.sendingPanel = false;
           if (sendPanelBtn) {
             sendPanelBtn.textContent = "Panel senden";
-            sendPanelBtn.disabled = !state.currentGuildId;
+            sendPanelBtn.disabled = !state.currentGuildId || !state.configReady;
           }
         }
       });
