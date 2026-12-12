@@ -306,7 +306,14 @@
     .change-item strong { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 600; margin-bottom: 2px; }
     .change-item span { color: var(--text); word-break: break-word; }
 
-    .dash-footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .dash-footer {
+      position: sticky; bottom: 14px; z-index: 40;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      background: rgba(13, 16, 28, 0.88); border: 1px solid rgba(124,108,255,.4);
+      border-radius: 16px; padding: 14px 18px; margin-top: 22px;
+      box-shadow: 0 18px 40px -18px rgba(0,0,0,.9), 0 10px 28px -14px var(--accent-glow);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
 
     /* Statusmeldungen */
     .status-msg { font-size: 0.92rem; color: var(--muted); transition: color 0.25s var(--ease); }
@@ -318,6 +325,29 @@
     .panel-send-footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
 
     footer { border-top: 1px solid var(--border); padding: 30px 0; margin-top: 36px; color: var(--muted); font-size: 0.9rem; text-align: center; background: rgba(8,10,18,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+
+    /* Formular-Untergruppen */
+    .form-group {
+      background: var(--glass); border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 20px; margin-bottom: 18px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-group-head { margin-bottom: 16px; }
+    .form-group-head h4 { font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .form-group-head h4::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
+      background: var(--accent); box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .form-group-head p { color: var(--muted); font-size: 0.87rem; margin-top: 3px; }
+    .form-group .form-grid { margin-bottom: 0; }
+    .form-group .field:last-child { margin-bottom: 0; }
+    .field-wide { grid-column: 1 / -1; }
+    .toggle-box { align-items: flex-start; }
+    .toggle-box input[type="checkbox"] { margin-top: 3px; }
+    .toggle-text strong { display: block; font-size: 0.92rem; }
+    .toggle-text small { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.45; margin-top: 2px; }
 
     @media (max-width: 900px) {
       .hero { padding: 52px 0 40px; }
@@ -336,6 +366,10 @@
       .dash-user { width: 100%; }
       .orbit-tag { font-size: 0.74rem; padding: 5px 10px; }
       .btn { padding: 11px 16px; }
+      .form-group { padding: 16px 14px; }
+      .form-grid, .toggles-grid { grid-template-columns: 1fr; }
+      .dash-footer { bottom: 10px; }
+      .dash-footer .btn { width: 100%; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -477,55 +511,78 @@
                   <h3>Sicherheit & Honeypot konfigurieren</h3>
                   <p>Diese Einstellungen nutzt der Bot direkt. Änderungen gelten nach dem Speichern innerhalb weniger Sekunden.</p>
                 </div>
-                <div class="form-grid">
-                  <div class="field">
+<div class="form-group">
+                  <div class="form-group-head"><h4>Schutz-Schalter</h4><p>Was Orbit automatisch erkennen und blockieren soll.</p></div>
+                  <div class="toggles-grid">
+                    <label class="toggle-box"><input type="checkbox" id="anti_invite" name="anti_invite" data-label="Anti-Invite aktiv" checked /><span class="toggle-text"><strong>Einladungs-Links blockieren</strong><small>Discord-Einladungen zu anderen Servern werden entfernt.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="anti_spam" name="anti_spam" data-label="Anti-Spam aktiv" checked /><span class="toggle-text"><strong>Spam blockieren</strong><small>Viele Nachrichten in kurzer Zeit werden gestoppt.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="anti_link" name="anti_link" data-label="Anti-Link aktiv" /><span class="toggle-text"><strong>Links blockieren</strong><small>Alle Links in Nachrichten werden entfernt.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="anti_caps" name="anti_caps" data-label="Anti-CAPS aktiv" /><span class="toggle-text"><strong>Großbuchstaben blockieren</strong><small>Nachrichten fast nur in Großbuchstaben werden entfernt.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="anti_mass_mention" name="anti_mass_mention" data-label="Anti-Mass-Mention aktiv" checked /><span class="toggle-text"><strong>Massen-Erwähnungen blockieren</strong><small>Nachrichten mit sehr vielen @-Erwähnungen werden entfernt.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="badword_filter" name="badword_filter" data-label="Badword-Filter aktiv" /><span class="toggle-text"><strong>Verbotene Wörter blockieren</strong><small>Wörter aus der Liste unten werden gefiltert.</small></span></label>
+                  </div>
+                  <div class="form-grid" style="margin-top:16px;">
+                    <div class="field">
+                      <label>Verbotene Wörter</label>
+                      <input type="text" id="badwords" name="badwords" data-label="Verbotene Wörter (mit Komma trennen)" placeholder="wort1, wort2, wort3" />
+                      <small>Mit Komma trennen. Wirkt nur, wenn der Wort-Filter oben an ist. Leer = keine Wörter.</small>
+                    </div>
+                    <div class="field">
+                      <label>Auto-Timeout (Minuten)</label>
+                      <input type="number" id="auto_timeout_minutes" name="auto_timeout_minutes" data-label="Auto-Timeout (Minuten, 0 = aus)" min="0" max="1440" value="5" />
+                      <small>Wie lange Regelbrecher stumm geschaltet werden. 0 = kein Timeout, max. 1440 (24 Stunden).</small>
+                    </div>
+                  </div>
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Honeypot-Falle</h4><p>Ein Kanal, in dem niemand schreiben darf – wer es tut, wird automatisch gekickt. Fängt Spam- und Bot-Accounts ab.</p></div>
+                  <div class="toggles-grid" style="margin-bottom:16px;">
+                    <label class="toggle-box"><input type="checkbox" id="honeypot_enabled" name="honeypot_enabled" data-label="Honeypot aktiv" /><span class="toggle-text"><strong>Honeypot aktiv</strong><small>Die Falle ist scharf geschaltet.</small></span></label>
+                    <label class="toggle-box"><input type="checkbox" id="honeypot_show_count" name="honeypot_show_count" data-label="Honeypot Kick-Anzahl anzeigen" checked /><span class="toggle-text"><strong>Kick-Anzahl anzeigen</strong><small>Zeigt im Panel, wie viele Accounts schon gefangen wurden.</small></span></label>
+                  </div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Honeypot-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="honeypot_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="honeypot_channel_id" name="honeypot_channel_id" data-label="Honeypot-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Der Fallen-Kanal. Am besten für alle sichtbar, aber ohne Schreibanlass.</small>
                   </div>
-                  <div class="field">
-                    <label>Auto-Timeout (Minuten, 0 = aus)</label>
-                    <input type="number" id="auto_timeout_minutes" name="auto_timeout_minutes" data-label="Auto-Timeout (Minuten, 0 = aus)" min="0" max="1440" value="5" />
+                    <div class="field">
+                      <label>Warn-Titel</label>
+                      <input type="text" id="honeypot_title" name="honeypot_title" data-label="Honeypot-Titel" placeholder="🚨 HONEYPOT-FALLE — NICHT SCHREIBEN! 🚨" maxlength="256" />
+                      <small>Überschrift der Warnung im Honeypot-Kanal. Leer = Standardtext.</small>
+                    </div>
+                    <div class="field field-wide">
+                      <label for="honeypot_description">Warntext</label>
+                      <textarea id="honeypot_description" name="honeypot_description" data-label="Honeypot-Warntext" maxlength="4096" placeholder="⛔ STOPP! Dieser Kanal ist eine automatische Sicherheitsfalle. Wer hier schreibt, wird gekickt."></textarea>
+                      <small>Erklärt echten Mitgliedern, warum sie hier nicht schreiben dürfen. Leer = Standardtext.</small>
+                    </div>
+                    <div class="field field-wide">
+                      <label>Nachricht an Gekickte (DM)</label>
+                      <input type="text" id="honeypot_kick_dm" name="honeypot_kick_dm" data-label="Honeypot Kick-DM" placeholder="Du wurdest auf {server} gekickt, weil du im Honeypot-Kanal (#{kanal}) geschrieben hast." />
+                      <small>Private Nachricht an den gekickten Account. {server} und {kanal} werden automatisch ersetzt.</small>
+                    </div>
                   </div>
-                  <div class="field">
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Logs & Ausnahmen</h4><p>Wo Orbit Vorfälle meldet und welche Kanäle er in Ruhe lässt.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Sicherheits-Log-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="security_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="security_log_channel_id" name="security_log_channel_id" data-label="Sicherheits-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Hier meldet Orbit geblockte Nachrichten und Timeouts. Leer = keine Meldungen.</small>
                   </div>
-                  <div class="field">
-                    <label>Honeypot-Titel</label>
-                    <input type="text" id="honeypot_title" name="honeypot_title" data-label="Honeypot-Titel" placeholder="" maxlength="256" />
+                    <div class="field">
+                      <label>Ausnahme-Kanäle</label>
+                      <input type="text" id="security_ignored_channel_ids" name="security_ignored_channel_ids" data-label="Ausnahme-Kanal-IDs (mit Komma trennen)" placeholder="123456789012345678, 234567890123456789" />
+                      <small>Kanal-IDs mit Komma trennen. In diesen Kanälen greifen die Schutz-Schalter nicht.</small>
+                    </div>
                   </div>
-                  <div class="field">
-                    <label>Honeypot Kick-DM</label>
-                    <input type="text" id="honeypot_kick_dm" name="honeypot_kick_dm" data-label="Honeypot Kick-DM" placeholder="Du wurdest auf {server} gekickt…" />
-                  </div>
-                  <div class="field">
-                    <label>Verbotene Wörter (mit Komma trennen)</label>
-                    <input type="text" id="badwords" name="badwords" data-label="Verbotene Wörter (mit Komma trennen)" placeholder="wort1, wort2" />
-                  </div>
-                  <div class="field">
-                    <label>Ausnahme-Kanal-IDs (mit Komma trennen)</label>
-                    <input type="text" id="security_ignored_channel_ids" name="security_ignored_channel_ids" data-label="Ausnahme-Kanal-IDs (mit Komma trennen)" placeholder="123456789012345678" />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="honeypot_description">Honeypot-Warntext</label>
-                  <textarea id="honeypot_description" name="honeypot_description" data-label="Honeypot-Warntext" maxlength="4096"></textarea>
-                </div>
-                <div class="toggles-grid">
-                  <label class="toggle-box"><input type="checkbox" id="honeypot_enabled" name="honeypot_enabled" data-label="Honeypot aktiv" /><span>Honeypot aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="honeypot_show_count" name="honeypot_show_count" data-label="Honeypot Kick-Anzahl anzeigen" checked /><span>Honeypot Kick-Anzahl anzeigen</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_invite" name="anti_invite" data-label="Anti-Invite aktiv" checked /><span>Anti-Invite aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_spam" name="anti_spam" data-label="Anti-Spam aktiv" checked /><span>Anti-Spam aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_link" name="anti_link" data-label="Anti-Link aktiv" /><span>Anti-Link aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_caps" name="anti_caps" data-label="Anti-CAPS aktiv" /><span>Anti-CAPS aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="anti_mass_mention" name="anti_mass_mention" data-label="Anti-Mass-Mention aktiv" checked /><span>Anti-Mass-Mention aktiv</span></label>
-                  <label class="toggle-box"><input type="checkbox" id="badword_filter" name="badword_filter" data-label="Badword-Filter aktiv" /><span>Badword-Filter aktiv</span></label>
                 </div>
               </div>
 
@@ -535,40 +592,59 @@
                   <h3>Ticketsystem einrichten</h3>
                   <p>Panel-Aussehen, Log-Kanal, Bewertungen nach Ticket-Schluss und Ticket-Limit. Ticket-Kategorien verwaltest du aktuell noch mit <code>/kategorie-setzen</code> in Discord.</p>
                 </div>
-                <div class="form-grid">
-                  <div class="field">
-                    <label>Ticket-Panel-Titel</label>
-                    <input type="text" id="ticket_panel_title" name="ticket_panel_title" data-label="Ticket-Panel-Titel" placeholder="" maxlength="256" />
+<div class="form-group">
+                  <div class="form-group-head"><h4>Ticket-Panel</h4><p>So sieht das Panel aus, über das Mitglieder ein Ticket öffnen. Änderungen wirken nach erneutem Senden des Panels.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Panel-Titel</label>
+                      <input type="text" id="ticket_panel_title" name="ticket_panel_title" data-label="Ticket-Panel-Titel" placeholder="Support" maxlength="256" />
+                      <small>Überschrift des Ticket-Panels. Leer = „Support“.</small>
+                    </div>
+                    <div class="field">
+                      <label>Panel-Farbe</label>
+                      <input type="text" id="ticket_panel_color" name="ticket_panel_color" data-label="Ticket-Panel-Farbe" placeholder="#5865F2" maxlength="7" />
+                      <small>Hex-Farbe wie #5865F2 (Discord-Blau) oder #7c6cff (Orbit-Violett).</small>
+                    </div>
+                    <div class="field field-wide">
+                      <label for="ticket_panel_description">Panel-Beschreibung</label>
+                      <textarea id="ticket_panel_description" name="ticket_panel_description" data-label="Ticket-Panel-Beschreibung" maxlength="4096" placeholder="Wähle unten eine Kategorie, um ein Ticket zu öffnen."></textarea>
+                      <small>Kurzer Erklärungstext unter dem Titel. Leer = Standardtext.</small>
+                    </div>
                   </div>
-                  <div class="field">
-                    <label>Ticket-Panel-Farbe</label>
-                    <input type="text" id="ticket_panel_color" name="ticket_panel_color" data-label="Ticket-Panel-Farbe" placeholder="#5865F2" maxlength="7" />
-                  </div>
-                  <div class="field">
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Kanäle</h4><p>Wohin Orbit Ticket-Berichte und Bewertungen schickt.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Ticket-Log-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="ticket_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="ticket_log_channel_id" name="ticket_log_channel_id" data-label="Ticket-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Hier landen Berichte über geöffnete und geschlossene Tickets. Leer = keine Berichte.</small>
                   </div>
-                  <div class="field">
+                    <div class="field">
                     <label>Bewertungs-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="rating_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="rating_channel_id" name="rating_channel_id" data-label="Bewertungs-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Hier erscheinen die Sterne-Bewertungen der Mitglieder. Leer = keine Anzeige.</small>
                   </div>
-                  <div class="field">
-                    <label>Max. Tickets pro Nutzer</label>
-                    <input type="number" id="ticket_max_open" name="ticket_max_open" data-label="Max. Tickets pro Nutzer" min="1" max="10" value="1" />
                   </div>
                 </div>
-                <div class="field">
-                  <label for="ticket_panel_description">Ticket-Panel-Beschreibung</label>
-                  <textarea id="ticket_panel_description" name="ticket_panel_description" data-label="Ticket-Panel-Beschreibung" maxlength="4096"></textarea>
-                </div>
-                <div class="toggles-grid">
-                  <label class="toggle-box"><input type="checkbox" id="rating_enabled" name="rating_enabled" data-label="Bewertung nach Ticket-Schluss aktiv" checked /><span>Bewertung nach Ticket-Schluss aktiv</span></label>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Bewertungen & Limits</h4><p>Feedback nach dem Ticket und Schutz vor Ticket-Spam.</p></div>
+                  <div class="toggles-grid" style="margin-bottom:16px;">
+                    <label class="toggle-box"><input type="checkbox" id="rating_enabled" name="rating_enabled" data-label="Bewertung nach Ticket-Schluss aktiv" checked /><span class="toggle-text"><strong>Bewertung nach Ticket-Schluss</strong><small>Mitglieder können den Support mit Sternen bewerten.</small></span></label>
+                  </div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Max. offene Tickets pro Nutzer</label>
+                      <input type="number" id="ticket_max_open" name="ticket_max_open" data-label="Max. Tickets pro Nutzer" min="1" max="10" value="1" />
+                      <small>Wie viele Tickets ein Mitglied gleichzeitig offen haben darf (1–10).</small>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -578,43 +654,62 @@
                   <h3>Verifizierung konfigurieren</h3>
                   <p>Kanal, Rollen und Panel-Text für die Code-Verifizierung. Das Panel sendest du unten mit „Panel senden“.</p>
                 </div>
-                <div class="form-grid">
-                  <div class="field">
+<div class="form-group">
+                  <div class="form-group-head"><h4>Kanal & Rollen</h4><p>Wo sich neue Mitglieder verifizieren und welche Rollen Orbit dabei vergibt.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Verifizierungs-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="verify_channel_id" name="verify_channel_id" data-label="Verifizierungs-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>In diesem Kanal steht das Verifizierungs-Panel.</small>
                   </div>
-                  <div class="field">
-                    <label>Rolle geben</label>
+                    <div class="field">
+                    <label>Rolle nach Verifizierung geben</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_role_id" data-kind="role"><option value="">Rolle aus Liste wählen…</option></select>
                       <input type="text" id="verify_role_id" name="verify_role_id" data-label="Rolle geben" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Diese Rolle bekommt ein Mitglied nach erfolgreicher Verifizierung.</small>
                   </div>
-                  <div class="field">
-                    <label>Rolle entfernen</label>
+                    <div class="field">
+                    <label>Rolle nach Verifizierung entfernen</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_remove_role_id" data-kind="role"><option value="">Rolle aus Liste wählen…</option></select>
                       <input type="text" id="verify_remove_role_id" name="verify_remove_role_id" data-label="Rolle entfernen" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Zum Beispiel eine „Unverifiziert“-Rolle. Leer = keine Rolle entfernen.</small>
                   </div>
-                  <div class="field">
+                  </div>
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Verifizierungs-Panel</h4><p>Text des Panels, das neue Mitglieder sehen. Änderungen wirken nach erneutem Senden des Panels.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Panel-Titel</label>
+                      <input type="text" id="verify_title" name="verify_title" data-label="Panel-Titel" placeholder="🛡️ Server-Verifizierung" maxlength="256" />
+                      <small>Überschrift des Verifizierungs-Panels. Leer = Standardtext.</small>
+                    </div>
+                    <div class="field field-wide">
+                      <label for="verify_description">Panel-Beschreibung</label>
+                      <textarea id="verify_description" name="verify_description" data-label="Verify-Beschreibung" maxlength="4096" placeholder="Klicke auf **Jetzt verifizieren**, gib den angezeigten Code ein und schalte den Server frei."></textarea>
+                      <small>Erklärt in einem Satz, wie die Verifizierung läuft. Leer = Standardtext.</small>
+                    </div>
+                  </div>
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Logs</h4><p>Wo Orbit erfolgreiche Verifizierungen meldet.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Verify-Log-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="verify_log_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="verify_log_channel_id" name="verify_log_channel_id" data-label="Verify-Log-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Hier meldet Orbit, wer sich verifiziert hat. Leer = keine Meldungen.</small>
                   </div>
-                  <div class="field">
-                    <label>Panel-Titel</label>
-                    <input type="text" id="verify_title" name="verify_title" data-label="Panel-Titel" placeholder="" maxlength="256" />
                   </div>
-                </div>
-                <div class="field">
-                  <label for="verify_description">Panel-Beschreibung</label>
-                  <textarea id="verify_description" name="verify_description" data-label="Verify-Beschreibung" maxlength="4096"></textarea>
                 </div>
               </div>
 
@@ -624,22 +719,33 @@
                   <h3>Bewerbungen einrichten</h3>
                   <p>Status-Kanal und Panel-Text. Bewerbungskategorien mit Fragen verwaltest du aktuell noch mit <code>/bewerbung-kategorie</code> in Discord.</p>
                 </div>
-                <div class="form-grid">
-                  <div class="field">
+<div class="form-group">
+                  <div class="form-group-head"><h4>Bewerbungs-Panel</h4><p>So sieht das Panel aus, über das Mitglieder ihre Bewerbung starten. Änderungen wirken nach erneutem Senden des Panels.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Panel-Titel</label>
+                      <input type="text" id="application_panel_title" name="application_panel_title" data-label="Bewerbungs-Panel-Titel" placeholder="📋 Bewerbungen" maxlength="256" />
+                      <small>Überschrift des Bewerbungs-Panels. Leer = „📋 Bewerbungen“.</small>
+                    </div>
+                    <div class="field field-wide">
+                      <label for="application_panel_description">Panel-Beschreibung</label>
+                      <textarea id="application_panel_description" name="application_panel_description" data-label="Bewerbungs-Panel-Beschreibung" maxlength="4096" placeholder="Wähle unten den Bereich aus, für den du dich bewerben möchtest."></textarea>
+                      <small>Kurzer Erklärungstext unter dem Titel. Leer = Standardtext.</small>
+                    </div>
+                  </div>
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Status & Rückmeldungen</h4><p>Wohin Orbit Bewerbungs-Statusmeldungen schickt.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
                     <label>Status-Kanal</label>
                     <div class="picker-combo">
                       <select data-select-for="application_status_channel_id" data-kind="channel"><option value="">Kanal aus Liste wählen…</option></select>
                       <input type="text" id="application_status_channel_id" name="application_status_channel_id" data-label="Status-Kanal" list="discordOptionsList" placeholder="Aus Liste wählen oder ID eingeben…" />
                     </div>
+                    <small>Hier landen Status-Updates zu Bewerbungen (eingegangen, angenommen, abgelehnt). Leer = keine Meldungen.</small>
                   </div>
-                  <div class="field">
-                    <label>Bewerbungs-Panel-Titel</label>
-                    <input type="text" id="application_panel_title" name="application_panel_title" data-label="Bewerbungs-Panel-Titel" placeholder="" maxlength="256" />
                   </div>
-                </div>
-                <div class="field">
-                  <label for="application_panel_description">Bewerbungs-Panel-Beschreibung</label>
-                  <textarea id="application_panel_description" name="application_panel_description" data-label="Bewerbungs-Panel-Beschreibung" maxlength="4096"></textarea>
                 </div>
               </div>
 
@@ -671,56 +777,64 @@
 
         <div class="panel-send-shell">
           <form id="panelForm" autocomplete="off">
-            <div class="form-grid">
-              <div class="field">
-                <label for="panelType">Panel-Typ</label>
-                <select id="panelType">
-                  <option value="tickets">🎫 Ticketsystem</option>
-                  <option value="verification">✅ Verifizierung</option>
-                  <option value="bewerbung">📋 Bewerbungen</option>
-                  <option value="honeypot">🍯 Honeypot-Warnung</option>
-                  <option value="custom">Eigene Nachricht (kein Panel)</option>
-                </select>
-                <small>Bestimmt Titel, Beschreibung & Farbe, falls du diese leer lässt.</small>
-              </div>
-
-              <div class="field">
-                <label for="panelChannelId">Ziel-Kanal-ID</label>
-                <div class="picker-combo">
-                  <select data-select-for="panelChannelId" data-kind="channel">
-                    <option value="">Kanal aus Liste wählen…</option>
-                  </select>
-                  <input
-                    type="text"
-                    id="panelChannelId"
-                    placeholder="Snowflake-ID oder Kanalname (z. B. 123456789012345678 / general)"
-                  />
+<div class="form-group">
+                  <div class="form-group-head"><h4>Ziel</h4><p>Welches Panel in welchen Kanal des oben gewählten Servers gesendet wird.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="panelType">Panel-Typ</label>
+                      <select id="panelType">
+                        <option value="tickets">🎫 Ticketsystem</option>
+                        <option value="verification">✅ Verifizierung</option>
+                        <option value="bewerbung">📋 Bewerbungen</option>
+                        <option value="honeypot">🍯 Honeypot-Warnung</option>
+                        <option value="custom">Eigene Nachricht (kein Panel)</option>
+                      </select>
+                      <small>Bestimmt Titel, Beschreibung & Farbe, falls du diese leer lässt.</small>
+                    </div>
+                    <div class="field">
+                      <label for="panelChannelId">Ziel-Kanal</label>
+                      <div class="picker-combo">
+                        <select data-select-for="panelChannelId" data-kind="channel">
+                          <option value="">Kanal aus Liste wählen…</option>
+                        </select>
+                        <input
+                          type="text"
+                          id="panelChannelId"
+                          placeholder="Kanal aus Liste wählen oder ID eingeben…"
+                        />
+                      </div>
+                      <small>Kanal aus der Liste wählen oder Kanal-ID eingeben. Wird serverseitig geprüft.</small>
+                    </div>
+                  </div>
                 </div>
-                <small>Kanal-ID (Snowflake) oder Kanalname – wird serverseitig gegen die Guild geprüft.</small>
-              </div>
-
-              <div class="field">
-                <label for="panelColor">Farbe (optional)</label>
-                <input type="text" id="panelColor" placeholder="#5865f2 oder 5793266" />
-                <small>Hex (<code>#rrggbb</code>) oder Dezimalzahl. Leer = Preset-Farbe.</small>
-              </div>
-            </div>
-
-            <div class="field" style="margin-bottom: 14px;">
-              <label for="panelTitle">Titel (optional)</label>
-              <input type="text" id="panelTitle" maxlength="256" placeholder="Leer = Preset-Titel" />
-            </div>
-
-            <div class="field" style="margin-bottom: 14px;">
-              <label for="panelDescription">Beschreibung (optional)</label>
-              <textarea id="panelDescription" maxlength="4096" placeholder="Leer = Preset-Beschreibung"></textarea>
-            </div>
-
-            <div class="field" style="margin-bottom: 14px;">
-              <label for="panelContent">Begleitnachricht (optional)</label>
-              <textarea id="panelContent" maxlength="2000" placeholder="Optionaler Text außerhalb des Embeds"></textarea>
-            </div>
-
+<div class="form-group">
+                  <div class="form-group-head"><h4>Inhalt</h4><p>Alles optional – leer lassen heißt: Orbit nutzt die gespeicherten Panel-Texte des Moduls.</p></div>
+                  <div class="form-grid">
+                    <div class="field field-wide">
+                      <label for="panelTitle">Titel (optional)</label>
+                      <input type="text" id="panelTitle" maxlength="256" placeholder="Leer = gespeicherter Panel-Titel" />
+                    </div>
+                    <div class="field field-wide">
+                      <label for="panelDescription">Beschreibung (optional)</label>
+                      <textarea id="panelDescription" maxlength="4096" placeholder="Leer = gespeicherte Panel-Beschreibung"></textarea>
+                    </div>
+                    <div class="field field-wide">
+                      <label for="panelContent">Begleitnachricht (optional)</label>
+                      <textarea id="panelContent" maxlength="2000" placeholder="Optionaler Text über dem Panel, z. B. @everyone"></textarea>
+                      <small>Normaler Nachrichtentext außerhalb des Panels, zum Beispiel für einen Ping.</small>
+                    </div>
+                  </div>
+                </div>
+<div class="form-group">
+                  <div class="form-group-head"><h4>Aussehen</h4><p>Farbe des Panels anpassen.</p></div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="panelColor">Farbe (optional)</label>
+                      <input type="text" id="panelColor" placeholder="#7c6cff" />
+                      <small>Hex-Farbe wie #7c6cff (Orbit-Violett). Leer = Farbe des Moduls.</small>
+                    </div>
+                  </div>
+                </div>
             <div class="panel-send-footer">
               <button type="submit" id="sendPanelBtn" class="btn btn-primary" disabled>Panel senden</button>
               <span id="panelStatus" class="status-msg">Wähle oben einen Server, um Panels senden zu können.</span>
@@ -1241,6 +1355,15 @@
           guildSelect.appendChild(opt);
         });
         guildSelect.disabled = false;
+        // Zuletzt gewählten Server wiederherstellen, damit nach Neuladen
+        // nicht automatisch der erste Server (mit dessen Einstellungen)
+        // angezeigt wird und gespeicherte Werte „weg“ wirken.
+        try {
+          const savedGuildId = window.localStorage.getItem("orbit-selected-guild");
+          if (savedGuildId && state.guildsById[String(savedGuildId)]) {
+            guildSelect.value = String(savedGuildId);
+          }
+        } catch { /* localStorage nicht verfügbar */ }
       }
       state.guildsLoaded = true;
       state.currentGuildId = guildSelect ? guildSelect.value : null;
@@ -1262,6 +1385,7 @@
       }
 
       state.currentGuildId = guildId;
+      try { window.localStorage.setItem("orbit-selected-guild", String(guildId)); } catch { /* ignorieren */ }
       state.configReady = false;
       state.savedSnapshot = null;
       state.configVersion = null;
